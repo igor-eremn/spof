@@ -1,3 +1,5 @@
+<img src="public/logo.svg" alt="" width="72" height="72">
+
 # SPOF
 
 **Single Point of Failure: a system design exam room where the only thing that can fail is you.**
@@ -8,7 +10,27 @@ Pick a problem, start the clock and design it alone on a sectioned whiteboard. S
 
 Most practice tools put an AI beside you while you work. SPOF keeps it out of the room until you've finished.
 
-> Status: in development. Screenshots and a live demo will go here.
+[![The lobby: a large clock at 45:00, the plan for a full round, and thirteen problems](docs/media/lobby.png)](docs/media/demo.mp4)
+
+[Watch the demo](docs/media/demo.mp4) (under a minute, no sound).
+
+| | |
+|---|---|
+| ![High-level design with three connected boxes on the board](docs/media/design.png) | ![An incident slides over the work and the screen edge turns red](docs/media/incident.png) |
+| Every section has its own zone, clock and text field | The incident arrives when it likes |
+
+## Run it
+
+You need Node 22 or newer. SPOF is built for Chrome on a computer.
+
+```bash
+npm install
+npm run dev
+```
+
+Then open <http://localhost:5173/spof/>. `npm test` checks the rules and the problems. `npm run e2e` plays whole sessions in Chrome.
+
+Want to add a problem? See [CONTRIBUTING.md](CONTRIBUTING.md).
 
 ## Features
 
@@ -182,8 +204,8 @@ type Problem = {
   scale: string[];            // facts given only if they change the design
   usesDataFlow: boolean;
   twists: Question[];         // at least 3
-  deepDives: (Question & { followUps: Question[] })[]; // at least 3
-  incidents: Question[];      // at least 3
+  deepDives: (Question & { followUps: Question[] })[]; // at least 6, with 2 follow-ups each
+  incidents: Question[];      // at least 5
   reference: {                // locked until Submit
     mustCover: string[];      // a working answer needs these
     strongSignals: string[];  // what a senior answer adds
@@ -349,22 +371,11 @@ src/
 docs/
   decisions.md
   problem-prompt.md
+  media/        screenshots and the demo video
 tests/
 ```
 
 `session/` holds the rules and must not import React, so it can be tested without a browser.
-
-## First commands
-
-```bash
-npm create vite@latest spof -- --template react-ts
-cd spof
-npm install @excalidraw/excalidraw idb
-npm install -D vitest @playwright/test
-npm run dev
-```
-
-For GitHub Pages, set `base: "/spof/"` in `vite.config.ts`.
 
 ## Repo details
 
