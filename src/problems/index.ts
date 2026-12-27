@@ -11,6 +11,6 @@ export const generalIncidents: Question[] = general;
 export const findProblem = (id: string) => problems.find((p) => p.id === id);
 
 export const findQuestion = (problem: Problem, id: string): Question | undefined =>
-  [...problem.deepDives, ...problem.deepDives.flatMap((d) => d.followUps), ...problem.incidents, ...generalIncidents].find(
+  [...problem.twists, ...problem.deepDives, ...problem.deepDives.flatMap((d) => d.followUps), ...problem.incidents, ...generalIncidents].find(
     (q) => q.id === id,
   );

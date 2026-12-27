@@ -1,13 +1,27 @@
 import { useEffect, useState } from "react";
 import { findProblem, generalIncidents, problems } from "../problems";
 import { startSession, submit } from "../session/actions";
-import { MODE_NAMES, totalBudgetMs, MINUTE } from "../session/sections";
-import type { Mode, Session } from "../session/types";
+import { LEVEL_NAMES, MINUTE, MODE_NAMES, totalBudgetMs } from "../session/sections";
+import type { Level, Mode, Session, Variant } from "../session/types";
 import { getSession, getUnfinished, lockName, putSession, usedQuestionIds } from "../storage/db";
 
 const MODE_NOTES: Record<Mode, string> = {
   blank: "Requirements to high-level design. For a problem you haven't studied yet.",
-  full: "Everything: deep dives, follow-ups and one incident.",
+  standard: "Two deep dives with follow-ups, and one incident.",
+  full: "Three deep dives with follow-ups, and one incident.",
+  redraw: "The board only, from memory. For a problem you've done before.",
+};
+
+const VARIANTS: Record<Variant, [name: string, note: string]> = {
+  classic: ["Classic", "The problem as it's usually asked."],
+  twisted: ["Twisted", "One rule changes, and the usual answer breaks."],
+  surprise: ["Surprise me", "Classic or twisted. You find out when the clock starts."],
+};
+
+const LEVEL_NOTES: Record<Level, string> = {
+  labelled: "Section names, and a line on what belongs in each.",
+  names: "Section names.",
+  blank: "Nothing. You add and name each section yourself.",
 };
 
 const goTo = (id: string) => {
@@ -17,6 +31,8 @@ const goTo = (id: string) => {
 export function Lobby() {
   const [problemId, setProblemId] = useState(problems[0]!.id);
   const [mode, setMode] = useState<Mode>("full");
+  const [variant, setVariant] = useState<Variant>("classic");
+  const [level, setLevel] = useState<Level>("labelled");
   const [unfinished, setUnfinished] = useState<Session | null | undefined>();
   const [error, setError] = useState("");
 
@@ -41,6 +57,8 @@ export function Lobby() {
         problem: findProblem(problemId)!,
         generalIncidents,
         mode,
+        variant,
+        level,
         now: Date.now(),
         random: Math.random,
         used: await usedQuestionIds(problemId),
@@ -87,30 +105,55 @@ export function Lobby() {
             start();
           }}
         >
-          <fieldset>
-            <legend>Problem</legend>
-            {problems.map((p) => (
-              <label key={p.id} className="choice">
-                <input type="radio" name="problem" checked={p.id === problemId} onChange={() => setProblemId(p.id)} />
-                <span>{p.title}</span>
-                <small>{p.difficulty}</small>
-              </label>
-            ))}
-          </fieldset>
-          <fieldset>
-            <legend>Mode</legend>
-            {(["full", "blank"] as const).map((m) => (
-              <label key={m} className="choice">
-                <input type="radio" name="mode" checked={m === mode} onChange={() => setMode(m)} />
-                <span>{MODE_NAMES[m]}<em>{MODE_NOTES[m]}</em></span>
-                <small>{totalBudgetMs(m) / MINUTE} min</small>
-              </label>
-            ))}
-          </fieldset>
+          <Choices
+            legend="Problem"
+            value={problemId}
+            onChange={setProblemId}
+            options={problems.map((p) => ({ value: p.id, name: p.title, aside: p.difficulty }))}
+          />
+          <Choices
+            legend="Version"
+            value={variant}
+            onChange={setVariant}
+            options={(["classic", "twisted", "surprise"] as const).map((v) => ({ value: v, name: VARIANTS[v][0], note: VARIANTS[v][1] }))}
+          />
+          <Choices
+            legend="Mode"
+            value={mode}
+            onChange={setMode}
+            options={(["blank", "standard", "full", "redraw"] as const).map((m) => ({
+              value: m, name: MODE_NAMES[m], note: MODE_NOTES[m], aside: `${totalBudgetMs(m) / MINUTE} min`,
+            }))}
+          />
+          {mode !== "redraw" && (
+            <Choices
+              legend="What the board shows"
+              value={level}
+              onChange={setLevel}
+              options={(["labelled", "names", "blank"] as const).map((l) => ({ value: l, name: LEVEL_NAMES[l], note: LEVEL_NOTES[l] }))}
+            />
+          )}
           <button className="primary">Start the clock</button>
           <p className="quiet">There's no pause button. Your work stays in this browser.</p>
         </form>
       )}
     </main>
+  );
+}
+
+type Option<T> = { value: T; name: string; note?: string; aside?: string };
+
+function Choices<T extends string>(p: { legend: string; value: T; onChange: (value: T) => void; options: Option<T>[] }) {
+  return (
+    <fieldset>
+      <legend>{p.legend}</legend>
+      {p.options.map(({ value, name, note, aside }) => (
+        <label key={value} className="choice">
+          <input type="radio" name={p.legend} checked={value === p.value} onChange={() => p.onChange(value)} />
+          <span>{name}{note && <em>{note}</em>}</span>
+          {aside && <small>{aside}</small>}
+        </label>
+      ))}
+    </fieldset>
   );
 }

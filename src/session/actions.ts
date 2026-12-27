@@ -1,6 +1,8 @@
 import { currentSection, followUpOpen, has, incidentOpen, sessionNow, spent } from "./clock";
-import { boardSections, budgetMs } from "./sections";
-import type { Mode, Problem, Question, SectionId, Session, SessionEvent } from "./types";
+import { budgetMs, DEEP_DIVE_COUNT, drawnSections, formatSections, hasDeepDives, matchSection } from "./sections";
+import type {
+  DrawnSection, Level, Mode, Problem, Question, SectionId, Session, SessionEvent, Variant,
+} from "./types";
 
 // Every action returns the same object when it isn't allowed.
 
@@ -20,24 +22,32 @@ export function startSession(o: {
   problem: Problem;
   generalIncidents: Question[];
   mode: Mode;
+  variant: Variant;
+  level: Level;
   now: number;
   random: () => number;
   used: Set<string>;
 }): Session {
-  const full = o.mode === "full";
-  const deepDives = full ? pick(o.problem.deepDives, 3, o.used, o.random) : [];
-  const incidents = full ? pick([...o.problem.incidents, ...o.generalIncidents], 1, o.used, o.random) : [];
+  const deepDives = pick(o.problem.deepDives, DEEP_DIVE_COUNT[o.mode], o.used, o.random);
+  const incidents = pick([...o.problem.incidents, ...o.generalIncidents], hasDeepDives(o.mode) ? 1 : 0, o.used, o.random);
+  const twisted = o.variant === "twisted" || (o.variant === "surprise" && o.random() < 0.5);
+  // A redraw is one zone, so there are no sections to add or name.
+  const level = o.mode === "redraw" ? "names" : o.level;
+  const first: SectionId = level === "blank" ? "unnamed" : formatSections(o.mode, o.problem.usesDataFlow)[0]!;
   return {
     id: o.id,
     problemId: o.problem.id,
     mode: o.mode,
+    level,
+    twistId: twisted ? pick(o.problem.twists, 1, o.used, o.random)[0]!.id : null,
+    ownSections: [],
     usesDataFlow: o.problem.usesDataFlow,
     startedAt: o.now,
     lastSeenAt: o.now,
     deepDives: deepDives.map((d) => ({ id: d.id, followUpId: pick(d.followUps, 1, o.used, o.random)[0]!.id })),
     incidentId: incidents[0]?.id ?? null,
     incidentAfterMs: budgetMs(o.mode, "deepDives") * (0.25 + o.random() * 0.5),
-    events: [{ type: "open", section: "requirements", at: o.now }],
+    events: [{ type: "open", section: first, at: o.now }],
     text: {},
     mainBoard: [],
     deepDiveBoard: [],
@@ -50,15 +60,25 @@ const startIncident = (s: Session, now: number) => add(s, { type: "incidentStart
 
 export function openSection(s: Session, section: SectionId, now: number): Session {
   if (has(s, "submit") || incidentOpen(s) || section === currentSection(s)) return s;
-  const allowed: SectionId[] = has(s, "lock") ? ["deepDives", "final"] : boardSections(s.usesDataFlow);
+  const allowed: SectionId[] = has(s, "lock") ? ["deepDives", "final"] : drawnSections(s);
   if (!allowed.includes(section)) return s;
   // Finishing early doesn't avoid the incident.
   if (section === "final" && !has(s, "incidentStart")) return startIncident(s, now);
   return add(s, { type: "open", section, at: sessionNow(s, now) });
 }
 
+/** At the blank level: adds a section under the name someone gave it, and opens it. */
+export function addSection(s: Session, typed: string, now: number): Session {
+  const name = typed.trim();
+  if (s.level !== "blank" || !name || has(s, "lock") || has(s, "submit")) return s;
+  const isAdded = (id?: DrawnSection) => s.ownSections.some((own) => own.id === id);
+  const match = matchSection(name, formatSections(s.mode, s.usesDataFlow));
+  const id: DrawnSection = match && !isAdded(match) ? match : `extra${s.ownSections.length + 1}`;
+  return openSection({ ...s, ownSections: [...s.ownSections, { id, name }] }, id, now);
+}
+
 export function lock(s: Session, now: number, deepDiveBoard: readonly unknown[]): Session {
-  if (s.mode !== "full" || has(s, "lock") || has(s, "submit")) return s;
+  if (!hasDeepDives(s.mode) || has(s, "lock") || has(s, "submit")) return s;
   const at = sessionNow(s, now);
   return { ...add(s, { type: "lock", at }, { type: "open", section: "deepDives", at }), deepDiveBoard };
 }
@@ -84,7 +104,7 @@ function seen(s: Session, now: number, gapMs: number): Session {
 export function submit(s: Session, now: number, asItIs = false): Session {
   if (has(s, "submit")) return s;
   if (asItIs) return add(seen(s, now, AWAY_GAP_MS), { type: "submit", at: sessionNow(s, now) });
-  if (s.mode === "full") {
+  if (hasDeepDives(s.mode)) {
     if (!has(s, "lock") || incidentOpen(s)) return s;
     if (!has(s, "incidentStart")) return startIncident(s, now);
   }

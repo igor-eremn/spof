@@ -32,10 +32,10 @@ const drawings = async (page: Page, board: "mainBoard" | "deepDiveBoard" = "main
 
 const saved = (page: Page) => page.clock.runFor(1500);
 
-async function start(page: Page, mode: "Full round" | "Blank page") {
+async function start(page: Page, mode: "Full round" | "Blank page" | "Standard" | "Redraw", choices: (string | RegExp)[] = ["Names only"]) {
   await page.clock.install({ time: new Date("2027-01-04T10:00:00") });
   await page.goto("");
-  await page.getByRole("radio", { name: mode }).check();
+  for (const name of [mode, ...choices]) await page.getByRole("radio", { name }).check();
   await page.getByRole("button", { name: "Start the clock" }).click();
   await boardReady(page);
 }
@@ -371,6 +371,7 @@ test("a problem with data flow gets a fourth zone that shares the design's time"
   await page.clock.install({ time: new Date("2027-01-04T10:00:00") });
   await page.goto("");
   await page.getByRole("radio", { name: "Notification system" }).check();
+  await page.getByRole("radio", { name: "Names only" }).check();
   await page.getByRole("button", { name: "Start the clock" }).click();
   await boardReady(page);
   await nav(page, "4 Data flow");
@@ -380,4 +381,81 @@ test("a problem with data flow gets a fourth zone that shares the design's time"
   expect((await stored(page)).mainBoard).toHaveLength(6);
   await nav(page, "5 High-level design");
   await expect(page.getByRole("timer", { name: "5 High-level design" })).toContainText("10:5");
+});
+
+test("a twisted standard round at the blank level, with sections named by hand", async ({ page }) => {
+  await start(page, "Standard", [/^Twisted/, /^Blank Nothing/]);
+  const { twistId } = await stored(page);
+  await expectOnlyShown(page, [twistId!]);
+  const names = page.getByRole("navigation").getByRole("button");
+  await expect(names).toHaveCount(0);
+  await expect(page.getByText("Requirements")).toHaveCount(0);
+
+  for (const name of ["Goals", "Architecture", "Risks"]) {
+    await page.getByLabel("Add a section").fill(name);
+    await page.keyboard.press("Enter");
+    await expect(page.getByRole("heading", { name })).toBeVisible();
+    await page.getByLabel("Notes").fill(`Notes on ${name}`);
+    await page.clock.fastForward(1 * MIN);
+  }
+  await expect(names).toHaveText(["Goals", "Architecture", "Risks"]);
+  await saved(page);
+  await page.reload();
+  await boardReady(page);
+  await expect(names).toHaveText(["Goals", "Architecture", "Risks"]);
+
+  await page.getByRole("button", { name: "Lock the design" }).click();
+  await page.getByRole("button", { name: "Lock it" }).click();
+  await expect(page.getByRole("heading", { name: /^Deep dive \d/ })).toHaveCount(2);
+  await saved(page);
+  await page.goto("#/");
+  await page.getByRole("button", { name: "Submit as it is" }).click();
+  await expect(page.getByText("Missed: 2 Core entities, 3 API")).toBeVisible();
+  await expect(page.getByText("Not part of the format: Risks")).toBeVisible();
+  await expect(page.getByText("Notes on Risks").first()).toBeVisible();
+});
+
+test("a redraw is the board only", async ({ page }) => {
+  await start(page, "Redraw", []);
+  await expect(page.locator("textarea:not(.excalidraw *)")).toHaveCount(0);
+  await expect(page.getByRole("timer", { name: "5 High-level design" })).toContainText(/09:5\d|10:00/);
+  await draw(page, [0.4, 0.3], [0.6, 0.45]);
+  await page.getByRole("button", { name: "Submit" }).click();
+  await page.getByRole("button", { name: "Submit it" }).click();
+  await expect(page.locator(".drawing svg")).toHaveCount(1);
+  await expect(page.getByRole("heading", { name: "Written sections" })).toHaveCount(0);
+});
+
+test("the labelled level says what belongs in each section", async ({ page }) => {
+  await start(page, "Blank page", ["Labelled"]);
+  await expect(page.getByText("Top three features, targets with numbers")).toBeVisible();
+  await saved(page);
+  expect((await stored(page)).mainBoard.map((e) => (e as { id: string }).id)).toContain("zone-hint-requirements");
+});
+
+test("a session saved by 0.1 still opens", async ({ page }) => {
+  await start(page, "Full round");
+  await saved(page);
+  const address = page.url();
+  await page.goto("#/");
+  await expect(page.getByRole("button", { name: "Resume" })).toBeVisible();
+  await page.evaluate(
+    () =>
+      new Promise<void>((resolve) => {
+        const open = indexedDB.open("spof");
+        open.onsuccess = () => {
+          const store = open.result.transaction("sessions", "readwrite").objectStore("sessions");
+          const all = store.getAll();
+          all.onsuccess = () => {
+            const { level, twistId, ownSections, ...old } = all.result[0];
+            store.put(old).onsuccess = () => {
+              open.result.close();
+              resolve();
+            };
+          };
+        };
+      }),
+  );
+  await page.goto(address);
+  await expect(page.getByRole("heading", { name: "1 Requirements" })).toBeVisible();
 });

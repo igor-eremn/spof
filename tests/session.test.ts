@@ -1,22 +1,23 @@
 import { describe, expect, it } from "vitest";
 import {
-  canEdit, endIncident, lock, openFollowUp, openSection, setBoard, setText, startSession, submit, tick,
+  addSection, canEdit, endIncident, lock, openFollowUp, openSection, setBoard, setText, startSession, submit, tick,
 } from "../src/session/actions";
 import { formatTime } from "../src/app/Clock";
 import { currentSection, has, remaining, spent, totalRemaining } from "../src/session/clock";
-import type { Mode, Problem, Question, Session } from "../src/session/types";
+import { fieldsOf, formatCheck, totalBudgetMs } from "../src/session/sections";
+import type { Level, Mode, Problem, Question, Session, Variant } from "../src/session/types";
 
 const min = (n: number) => n * 60_000;
 const T0 = 1_800_000_000_000;
 const q = (id: string): Question => ({ id, text: id, stresses: [] });
 const problem: Problem = {
-  id: "p", title: "P", difficulty: "easy", prompt: "p", scale: [], usesDataFlow: true, twists: [],
+  id: "p", title: "P", difficulty: "easy", prompt: "p", scale: [], usesDataFlow: true, twists: [q("t1"), q("t2")],
   deepDives: ["d1", "d2", "d3", "d4"].map((id) => ({ ...q(id), followUps: [q(`${id}-f`)] })),
   incidents: [q("i1"), q("i2")],
   reference: { mustCover: [], strongSignals: [], commonMistakes: [] },
 };
-const start = (mode: Mode = "full", random = () => 0.5, used = new Set<string>()) =>
-  startSession({ id: "s", problem, generalIncidents: [q("g1")], mode, now: T0, random, used });
+const start = (mode: Mode = "full", random = () => 0.5, used = new Set<string>(), variant: Variant = "classic", level: Level = "names") =>
+  startSession({ id: "s", problem, generalIncidents: [q("g1")], mode, variant, level, now: T0, random, used });
 /** Runs the app for a while, as an open tab would. */
 const run = (s: Session, from: number, to: number) => {
   for (let t = from; t < to; t += 1000) s = tick(s, t);
@@ -174,5 +175,58 @@ describe("picking questions", () => {
     const all = new Set(["d1", "d2", "d3", "d4", "i1", "i2", "g1"]);
     expect(start("full", () => 0.5, all).deepDives).toHaveLength(3);
     expect(start("full", () => 0.5, all).incidentId).not.toBeNull();
+  });
+});
+
+describe("modes", () => {
+  it("have the minutes and questions the README promises", () => {
+    const facts = (["blank", "standard", "full", "redraw"] as const).map((mode) => {
+      const s = start(mode);
+      return [totalBudgetMs(mode) / min(1), s.deepDives.length, s.incidentId !== null];
+    });
+    expect(facts).toEqual([[25, 0, false], [35, 2, true], [45, 3, true], [10, 0, false]]);
+  });
+  it("redraw is one section without text, whatever the level", () => {
+    const s = start("redraw", () => 0.5, new Set(), "classic", "blank");
+    expect(currentSection(s)).toBe("design");
+    expect(fieldsOf(s, "design")).toEqual([]);
+    expect(openSection(s, "requirements", T0 + 1)).toBe(s);
+    expect(has(submit(s, T0 + 1), "submit")).toBe(true);
+  });
+});
+
+describe("twists", () => {
+  const twist = (variant: Variant, random = () => 0.5, used = new Set<string>()) => start("blank", random, used, variant).twistId;
+  it("follow the choice in the lobby", () => {
+    expect(twist("classic")).toBeNull();
+    expect(["t1", "t2"]).toContain(twist("twisted"));
+    expect(twist("surprise", () => 0.9)).toBeNull();
+    expect(twist("surprise", () => 0.1)).not.toBeNull();
+    expect(twist("twisted", () => 0.5, new Set(["t1"]))).toBe("t2");
+  });
+});
+
+describe("blank level", () => {
+  const blank = () => start("full", () => 0.5, new Set(), "classic", "blank");
+  it("has no sections until someone adds them, and recognises the format's", () => {
+    const empty = blank();
+    expect(currentSection(empty)).toBe("unnamed");
+    expect(openSection(empty, "requirements", T0 + 1)).toBe(empty);
+    expect(addSection(empty, "  ", T0 + 1)).toBe(empty);
+    let s = empty;
+    ["Scope", "API design", "Data model", "Risks", "Endpoints"].forEach((name, i) => (s = addSection(s, name, T0 + min(i + 1))));
+    expect(s.ownSections.map((own) => own.id)).toEqual(["requirements", "api", "entities", "extra4", "extra5"]);
+    expect(currentSection(s)).toBe("extra5");
+    expect(spent(s, T0 + min(7))).toMatchObject({ unnamed: min(1), requirements: min(1), extra4: min(1), extra5: min(2) });
+    expect(totalRemaining(s, T0 + min(7))).toBe(min(38));
+    expect(fieldsOf(s, "extra4")).toEqual([{ key: "extra4.notes", label: "Notes" }]);
+    expect(canEdit(s, "extra4.notes")).toBe(true);
+    expect(formatCheck(s)).toEqual({ missed: ["4 Data flow", "5 High-level design"], late: ["Data model"], extra: ["Risks", "Endpoints"] });
+  });
+  it("is the only level where sections can be added, and only before the lock", () => {
+    const named = start();
+    expect(addSection(named, "Scope", T0 + 1)).toBe(named);
+    const s = lock(blank(), T0 + 1, []);
+    expect(addSection(s, "Scope", T0 + 2)).toBe(s);
   });
 });

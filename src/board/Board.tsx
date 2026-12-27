@@ -5,14 +5,14 @@ import "@excalidraw/excalidraw/index.css";
 import type { ExcalidrawImperativeAPI, ExcalidrawProps } from "@excalidraw/excalidraw/types";
 import { memo, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { SectionId } from "../session/types";
-import { sectionAt, withZones, type BoardElement } from "./zones";
-
-/** On the main board: the typed text to show in its zones, and the section to bring into view. */
-export type Zones = { text: Record<string, string>; usesDataFlow: boolean; section: SectionId };
+import { sectionAt, withZones, type BoardElement, type Zone } from "./zones";
 
 type Props = {
   elements: readonly unknown[];
-  zones?: Zones;
+  /** Only the main board has zones. */
+  zones?: Zone[];
+  /** The section to bring into view. */
+  section?: SectionId;
   readOnly: boolean;
   onChange: (elements: readonly unknown[]) => void;
   /** Called when someone starts to draw or select in another section's zone. */
@@ -41,12 +41,12 @@ const blockDrop = (e: React.DragEvent) => {
 /** Fills in the properties that new zone elements leave out. */
 const complete = (elements: readonly BoardElement[]) => restoreElements(elements, null);
 
-export const Board = memo(function Board({ elements, zones, readOnly, onChange, onSection }: Props) {
+export const Board = memo(function Board({ elements, zones, section, readOnly, onChange, onSection }: Props) {
   const [api, setApi] = useState<ExcalidrawImperativeAPI | null>(null);
   /** Excalidraw hands over its API before it has loaded the drawing. */
   const [loaded, setLoaded] = useState(false);
-  const latest = useRef({ zones, readOnly, onChange, onSection });
-  latest.current = { zones, readOnly, onChange, onSection };
+  const latest = useRef({ zones, section, readOnly, onChange, onSection });
+  latest.current = { zones, section, readOnly, onChange, onSection };
   /** The section opened by drawing in it. The view must not move under the pointer. */
   const openedHere = useRef<SectionId | null>(null);
   const lastVersion = useRef(-1);
@@ -54,7 +54,7 @@ export const Board = memo(function Board({ elements, zones, readOnly, onChange, 
   const initialData = useMemo(() => {
     const start = elements as readonly BoardElement[];
     return {
-      elements: complete(zones ? withZones(start, zones.text, zones.usesDataFlow) : start),
+      elements: complete(zones ? withZones(start, zones) : start),
       scrollToContent: true,
     };
     // Excalidraw reads this once. Later changes go through its API.
@@ -66,7 +66,7 @@ export const Board = memo(function Board({ elements, zones, readOnly, onChange, 
     const live = api.getSceneElements() as readonly BoardElement[];
     const { zones } = latest.current;
     if (!zones) return live;
-    const fixed = withZones(live, zones.text, zones.usesDataFlow);
+    const fixed = withZones(live, zones);
     if (fixed === live) return live;
     api.updateScene({ elements: complete(fixed), captureUpdate: CaptureUpdateAction.NEVER });
     return api.getSceneElements() as readonly BoardElement[];
@@ -84,22 +84,20 @@ export const Board = memo(function Board({ elements, zones, readOnly, onChange, 
 
   const handlePointerDown = useCallback<NonNullable<ExcalidrawProps["onPointerDown"]>>(
     (tool, { origin }) => {
-      const { zones, readOnly, onSection } = latest.current;
+      const { zones, section: open, readOnly, onSection } = latest.current;
       if (!api || !zones || readOnly || tool.type === "hand" || tool.type === "laser") return;
       const section = sectionAt(api.getSceneElements(), origin);
-      if (!section || section === zones.section) return;
+      if (!section || section === open) return;
       openedHere.current = section;
       onSection?.(section);
     },
     [api],
   );
 
-  const text = zones?.text;
   useEffect(() => {
     if (api && loaded && !latest.current.readOnly) repair(api);
-  }, [api, loaded, text, repair]);
+  }, [api, loaded, zones, repair]);
 
-  const section = zones?.section;
   useEffect(() => {
     if (!api || !loaded) return;
     const alreadyInView = section && openedHere.current === section;

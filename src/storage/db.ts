@@ -18,24 +18,32 @@ const db = () =>
     throw error;
   }));
 
-export const getSession = async (id: string) => (await db()).get("sessions", id);
+/** Sessions from 0.1 lack what 0.2 added. */
+const upgraded = (s: Session): Session => ({ ...{ level: "names", twistId: null, ownSections: [] }, ...s });
+
+const allSessions = async () => (await (await db()).getAll("sessions")).map(upgraded);
+
+export async function getSession(id: string): Promise<Session | undefined> {
+  const found = await (await db()).get("sessions", id);
+  return found && upgraded(found);
+}
+
 export const putSession = async (s: Session) => void (await (await db()).put("sessions", s));
 
 /** The most recent session that wasn't submitted. Skips sessions whose problem no longer exists. */
 export async function getUnfinished(): Promise<Session | undefined> {
-  const all = await (await db()).getAll("sessions");
-  return all
+  return (await allSessions())
     .filter((s) => !has(s, "submit") && findProblem(s.problemId))
     .sort((a, b) => b.startedAt - a.startedAt)[0];
 }
 
 /** Questions this browser has shown for a problem. Sealed ones that were never reached don't count. */
 export async function usedQuestionIds(problemId: string): Promise<Set<string>> {
-  const all = await (await db()).getAll("sessions");
   return new Set(
-    all
+    (await allSessions())
       .filter((s) => s.problemId === problemId)
       .flatMap((s) => [
+        ...(s.twistId ? [s.twistId] : []),
         ...(has(s, "lock") ? s.deepDives.map((d) => d.id) : []),
         ...s.deepDives.filter((d) => followUpOpen(s, d.id)).map((d) => d.followUpId),
         ...(s.incidentId && has(s, "incidentStart") ? [s.incidentId] : []),

@@ -1,5 +1,11 @@
 import { describe, expect, it } from "vitest";
-import { deepDiveCopy, sectionAt, withZones, wrap, zoneBounds, type BoardElement } from "../src/board/zones";
+import { deepDiveCopy, sectionAt, withZones as place, wrap, zonesOf, type BoardElement } from "../src/board/zones";
+import type { Level, Session } from "../src/session/types";
+
+const zones = (text: Record<string, string>, usesDataFlow: boolean, level: Level = "names", ownSections: Session["ownSections"] = []) =>
+  zonesOf({ mode: "full", level, usesDataFlow, text, ownSections } as unknown as Session);
+const withZones = (els: readonly BoardElement[], text: Record<string, string>, usesDataFlow: boolean) => place(els, zones(text, usesDataFlow));
+const zoneBounds = (id: string, usesDataFlow: boolean) => zones({}, usesDataFlow).find((z) => z.id === id)!.bounds;
 
 const box = (id: string, extra: object = {}) =>
   ({ id, type: "rectangle", x: 700, y: 100, width: 100, height: 60, frameId: "zone-design", boundElements: null, ...extra }) as unknown as BoardElement;
@@ -40,6 +46,23 @@ it("zones don't overlap", () => {
   all.forEach((a, i) => all.slice(i + 1).forEach((b) => {
     expect(a.x + a.width <= b.x || a.y + a.height <= b.y).toBe(true);
   }));
+});
+
+it("labelled zones say what belongs in them, above the typed text", () => {
+  const els = place([], zones({ "api.endpoints": "POST /links" }, false, "labelled"));
+  const hint = els.find((e) => e.id === "zone-hint-api")!;
+  const typed = els.find((e) => e.id === "zone-text-api")!;
+  expect(hint).toMatchObject({ text: "The contract between the system and its users" });
+  expect(typed.y).toBeGreaterThanOrEqual(hint.y + hint.height);
+});
+
+it("the blank level shows only the sections someone added, under their names", () => {
+  expect(place([], zones({}, true, "blank"))).toEqual([]);
+  const own = [{ id: "api", name: "Contract" }, { id: "extra2", name: "Risks" }, { id: "extra3", name: "Costs" }] as const;
+  const els = place([], zones({ "extra2.notes": "Hot keys" }, true, "blank", [...own]));
+  expect(els.filter((e) => e.type === "frame").map((e) => (e as { name?: string }).name)).toEqual(["Contract", "Risks", "Costs"]);
+  expect(els.find((e) => e.id === "zone-text-extra2")).toMatchObject({ text: "Hot keys" });
+  expect(els.find((e) => e.id === "zone-extra2")!.x).not.toBe(els.find((e) => e.id === "zone-extra3")!.x);
 });
 
 it("sectionAt finds the zone under a point", () => {

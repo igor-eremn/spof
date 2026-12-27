@@ -11,7 +11,7 @@ export const followUpOpen = (s: Session, deepDiveId: string) =>
 /** The section under the incident, if one is open. */
 const openedSection = (s: Session): SectionId => {
   const last = s.events.findLast((e) => e.type === "open");
-  return last?.type === "open" ? last.section : "requirements";
+  return last?.type === "open" ? last.section : "unnamed";
 };
 
 export const currentSection = (s: Session): SectionId => (incidentOpen(s) ? "incident" : openedSection(s));
@@ -26,13 +26,13 @@ export const sessionNow = (s: Session, now: number) => Math.max(now, s.lastSeenA
 /** Milliseconds spent in each section, calculated from the event log. */
 export function spent(s: Session, now: number): Record<SectionId, number> {
   const total: Record<SectionId, number> = {
-    requirements: 0, entities: 0, api: 0, dataFlow: 0, design: 0, deepDives: 0, incident: 0, final: 0,
+    requirements: 0, entities: 0, api: 0, dataFlow: 0, design: 0, deepDives: 0, incident: 0, final: 0, unnamed: 0,
   };
-  let section: SectionId = "requirements";
+  let section: SectionId = "unnamed";
   let underIncident: SectionId = section;
   let since = s.startedAt;
   const switchTo = (next: SectionId, at: number) => {
-    total[section] += at - since;
+    total[section] = (total[section] ?? 0) + at - since;
     section = next;
     since = at;
   };
@@ -58,7 +58,7 @@ export function remaining(s: Session, section: SectionId, now: number): number {
   if (section === "design" || section === "dataFlow") {
     return budgetMs(s.mode, "design") - used.design - used.dataFlow;
   }
-  return budgetMs(s.mode, section) - used[section];
+  return budgetMs(s.mode, section) - (used[section] ?? 0);
 }
 
 export const totalSpent = (s: Session, now: number) =>

@@ -65,6 +65,13 @@ legend { color: var(--quiet); margin-bottom: 0.4rem; }
 details { border: 1px solid var(--line); border-radius: 6px; padding: 0.7rem 0.9rem; margin-bottom: 1.2rem; }
 summary { font-weight: 600; cursor: pointer; }
 details ul { padding-left: 1.2rem; margin-bottom: 0; }
+.twist { border-top: 1px solid var(--line); padding-top: 0.7rem; margin-bottom: 0; }
+.add-section { display: flex; gap: 0.6rem; align-items: end; margin-bottom: 1rem; }
+.add-section .field { flex: 1; margin: 0; }
+input[name="name"] {
+  display: block; width: 100%; margin-top: 0.3rem; padding: 0.45rem 0.6rem; font: inherit;
+  color: var(--text); background: var(--raised); border: 1px solid var(--line); border-radius: 6px;
+}
 article { border-top: 1px solid var(--line); padding: 1rem 0; }
 .question { font-size: 1.1rem; }
 .field { display: block; margin-bottom: 0.9rem; color: var(--quiet); }

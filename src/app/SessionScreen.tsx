@@ -1,13 +1,15 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Board } from "../board/Board";
-import { deepDiveCopy, type BoardElement } from "../board/zones";
+import { deepDiveCopy, zonesOf, type BoardElement } from "../board/zones";
 import { findProblem, findQuestion } from "../problems";
 import { Report } from "../report/Report";
-import { canEdit, endIncident, lock, openFollowUp, openSection, setBoard, setText, submit } from "../session/actions";
-import { currentSection, followUpOpen, has, remaining, totalRemaining } from "../session/clock";
-import { boardSections, deepDiveFields, FIELDS, followUpKey, SECTION_NAMES } from "../session/sections";
-import type { Problem, SectionId, Session } from "../session/types";
-import { Clock } from "./Clock";
+import { addSection, canEdit, endIncident, lock, openFollowUp, openSection, setBoard, setText, submit } from "../session/actions";
+import { currentSection, followUpOpen, has, remaining, spent, totalRemaining } from "../session/clock";
+import {
+  budgetMs, deepDiveFields, drawnSections, fieldsOf, followUpKey, hasDeepDives, HINTS, sectionName,
+} from "../session/sections";
+import type { DrawnSection, FormatSection, Problem, SectionId, Session } from "../session/types";
+import { Clock, TimeSpent } from "./Clock";
 import { Fields } from "./Fields";
 import { Modal } from "./Modal";
 import { useSession, type Update } from "./useSession";
@@ -42,7 +44,10 @@ function Room({ session, problem, now, update }: { session: Session; problem: Pr
   const isLocked = has(session, "lock");
   const incident = currentSection(session) === "incident";
   const current = session.events.findLast((e) => e.type === "open")!.section;
-  const drawn = boardSections(session.usesDataFlow);
+  const drawn = drawnSections(session);
+  const nameOf = (id: SectionId) => sectionName(session, id);
+  const isDrawn = (id: SectionId) => drawn.includes(id as DrawnSection);
+  const ownNames = session.level === "blank";
   /** A locked section being reread. It doesn't stop the deep dive clock. */
   const [reread, setReread] = useState<SectionId | null>(null);
   const [showLocked, setShowLocked] = useState(false);
@@ -55,7 +60,7 @@ function Room({ session, problem, now, update }: { session: Session; problem: Pr
   const mainShown = !isLocked || showLocked;
 
   const go = (section: SectionId) => {
-    if (isLocked && drawn.includes(section)) {
+    if (isLocked && isDrawn(section)) {
       setReread(section);
       setShowLocked(true);
       return;
@@ -67,7 +72,7 @@ function Room({ session, problem, now, update }: { session: Session; problem: Pr
 
   useEffect(() => {
     panel.current?.scrollTo(0, 0);
-    if (!openedByDrawing.current) panel.current?.querySelector("textarea")?.focus();
+    if (!openedByDrawing.current) (panel.current?.querySelector<HTMLElement>("textarea") ?? panel.current?.querySelector<HTMLElement>(".add-section input"))?.focus();
     openedByDrawing.current = false;
   }, [viewed]);
 
@@ -84,14 +89,15 @@ function Room({ session, problem, now, update }: { session: Session; problem: Pr
   const editable = (key: string) => canEdit(session, key);
   const fieldProps = { text: session.text, editable, onText };
 
-  const zones = useMemo(
-    () => ({ text: session.text, usesDataFlow: session.usesDataFlow, section: drawn.includes(viewed) ? viewed : ("design" as const) }),
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-    [session.text, session.usesDataFlow, viewed],
-  );
+  // Only these two change what the zones show.
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  const zones = useMemo(() => zonesOf(session), [session.text, session.ownSections]);
 
-  const sections: SectionId[] = session.mode === "full" ? [...drawn, "deepDives", "final"] : drawn;
-  const next = drawn[drawn.indexOf(current) + 1];
+  // At the blank level, the later sections stay out of sight until the lock.
+  const later: SectionId[] = hasDeepDives(session.mode) && (isLocked || !ownNames) ? ["deepDives", "final"] : [];
+  const sections: SectionId[] = [...drawn, ...later];
+  const next = ownNames ? undefined : drawn[drawn.indexOf(current as DrawnSection) + 1];
+  const lastDrawn = !isLocked && !next && drawn.length > 0;
   const totalLeft = totalRemaining(session, now);
 
   return (
@@ -99,17 +105,21 @@ function Room({ session, problem, now, update }: { session: Session; problem: Pr
       <header>
         <nav aria-label="Sections">
           {sections.map((s) => {
-            const sealed = !isLocked && !drawn.includes(s);
+            const sealed = !isLocked && !isDrawn(s);
             return (
               <button key={s} aria-current={s === viewed ? "step" : undefined} disabled={sealed} onClick={() => go(s)}>
-                {SECTION_NAMES[s]}
+                {nameOf(s)}
                 {sealed && <small> sealed</small>}
-                {isLocked && drawn.includes(s) && <small> locked</small>}
+                {isLocked && isDrawn(s) && <small> locked</small>}
               </button>
             );
           })}
         </nav>
-        <Clock large label={SECTION_NAMES[current]} ms={remaining(session, current, now)} />
+        {budgetMs(session.mode, current === "dataFlow" ? "design" : current) ? (
+          <Clock large label={nameOf(current)} ms={remaining(session, current, now)} />
+        ) : (
+          <TimeSpent label={nameOf(current)} ms={spent(session, now)[current] ?? 0} />
+        )}
         <Clock label="Whole session" ms={totalLeft} />
       </header>
       {totalLeft < 0 && (
@@ -122,8 +132,28 @@ function Room({ session, problem, now, update }: { session: Session; problem: Pr
             <summary>{problem.title}</summary>
             <p>{problem.prompt}</p>
             <ul>{problem.scale.map((fact) => <li key={fact}>{fact}</li>)}</ul>
+            {session.twistId && <p className="twist"><b>Twist:</b> {findQuestion(problem, session.twistId)?.text}</p>}
           </details>
-          <h2>{SECTION_NAMES[viewed]}</h2>
+          {ownNames && !isLocked && (
+            <form
+              className="add-section"
+              onSubmit={(e) => {
+                e.preventDefault();
+                const name = String(new FormData(e.currentTarget).get("name"));
+                e.currentTarget.reset();
+                update((s, now) => addSection(s, name, now));
+              }}
+            >
+              <label className="field">
+                Add a section
+                <input name="name" autoComplete="off" maxLength={40} required placeholder="Its name" />
+              </label>
+              <button>Add</button>
+            </form>
+          )}
+          {viewed !== "unnamed" && <h2>{nameOf(viewed)}</h2>}
+          {session.level === "labelled" && isDrawn(viewed) && <p className="quiet">{HINTS[viewed as FormatSection]}</p>}
+          {session.mode === "redraw" && <p>Draw the design from memory. There's nothing to type this time.</p>}
 
           {viewed === "deepDives"
             ? session.deepDives.map((d, i) => (
@@ -144,16 +174,16 @@ function Room({ session, problem, now, update }: { session: Session; problem: Pr
                   )}
                 </article>
               ))
-            : <Fields fields={FIELDS[viewed as keyof typeof FIELDS]} {...fieldProps} />}
+            : <Fields fields={fieldsOf(session, viewed)} {...fieldProps} />}
 
           <div className="actions">
-            {reread && <button className="primary" onClick={() => go(current)}>Back to {SECTION_NAMES[current]}</button>}
-            {!isLocked && next && <button className="primary" onClick={() => go(next)}>Next: {SECTION_NAMES[next]}</button>}
-            {!isLocked && !next && session.mode === "full" && (
+            {reread && <button className="primary" onClick={() => go(current)}>Back to {nameOf(current)}</button>}
+            {!isLocked && next && <button className="primary" onClick={() => go(next)}>Next: {nameOf(next)}</button>}
+            {lastDrawn && hasDeepDives(session.mode) && (
               <button className="primary" onClick={() => setConfirming("lock")}>Lock the design</button>
             )}
             {viewed === "deepDives" && <button className="primary" onClick={() => go("final")}>Go to the final check</button>}
-            {(viewed === "final" || (session.mode === "blank" && !next)) && (
+            {(viewed === "final" || (lastDrawn && !hasDeepDives(session.mode))) && (
               <button className="primary" onClick={() => setConfirming("submit")}>Submit</button>
             )}
           </div>
@@ -169,7 +199,7 @@ function Room({ session, problem, now, update }: { session: Session; problem: Pr
             </div>
           )}
           {mainShown ? (
-            <Board key={`main-${isLocked}`} elements={session.mainBoard} zones={zones} readOnly={isLocked} onChange={onMain} onSection={onSection} />
+            <Board key={`main-${isLocked}`} elements={session.mainBoard} zones={zones} section={isDrawn(viewed) ? viewed : "design"} readOnly={isLocked} onChange={onMain} onSection={onSection} />
           ) : (
             <Board key="deepDive" elements={session.deepDiveBoard} readOnly={false} onChange={onDeepDive} />
           )}
@@ -179,7 +209,7 @@ function Room({ session, problem, now, update }: { session: Session; problem: Pr
       {confirming === "lock" && (
         <Modal label="Lock the design" onCancel={() => setConfirming(null)}>
           <h2>Lock the design?</h2>
-          <p>Sections 1 to 5 and the main board become read-only. The deep dives open, with a copy of your design to draw on. The clock keeps running.</p>
+          <p>Your sections and the main board become read-only. The deep dives open, with a copy of your design to draw on. The clock keeps running.</p>
           <div className="actions">
             <button
               className="primary"
@@ -209,7 +239,7 @@ function Room({ session, problem, now, update }: { session: Session; problem: Pr
           <h2>Incident</h2>
           <Clock large label="Incident" ms={remaining(session, "incident", now)} />
           <p className="question">{findQuestion(problem, session.incidentId!)?.text}</p>
-          <Fields fields={FIELDS.incident} {...fieldProps} />
+          <Fields fields={fieldsOf(session, "incident")} {...fieldProps} />
           <div className="actions">
             <button className="primary" onClick={() => update((s, now) => endIncident(s, now))}>Done, back to work</button>
             <p className="quiet">You can't reopen this.</p>

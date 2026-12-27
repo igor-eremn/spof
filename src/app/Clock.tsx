@@ -5,6 +5,14 @@ export function formatTime(ms: number): string {
   return `${String(Math.floor(seconds / 60)).padStart(2, "0")}:${String(seconds % 60).padStart(2, "0")}`;
 }
 
+/** For sections with no planned time: how long they've been open. */
+export const TimeSpent = ({ label, ms }: { label: string; ms: number }) => (
+  <div role="timer" aria-label={label} className="clock large">
+    <span className="digits">{formatTime(ms)}</span> <span>spent</span>
+    <small>{label}</small>
+  </div>
+);
+
 /** Time left, or time over. Red for the last two minutes and overtime, always with a word beside it. */
 export function Clock({ label, ms, large = false }: { label: string; ms: number; large?: boolean }) {
   const over = ms < 0;

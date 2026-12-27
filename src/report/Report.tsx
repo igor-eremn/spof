@@ -2,9 +2,10 @@ import { useEffect, useState, type ReactNode } from "react";
 import { findQuestion } from "../problems";
 import { followUpOpen, has, spent, totalSpent } from "../session/clock";
 import {
-  boardSections, budgetMs, deepDiveFields, FIELDS, followUpKey, MINUTE, MODE_NAMES, SECTION_NAMES, totalBudgetMs, type Field,
+  budgetMs, deepDiveFields, drawnSections, fieldsOf, followUpKey, formatCheck, formatSections, hasDeepDives, LEVEL_NAMES, MINUTE,
+  MODE_NAMES, sectionName, totalBudgetMs, type Field,
 } from "../session/sections";
-import type { Problem, SectionId, Session } from "../session/types";
+import type { DrawnSection, Problem, SectionId, Session } from "../session/types";
 import { boardSvg } from "./boardSvg";
 import "./report.css";
 
@@ -16,7 +17,7 @@ const isoDate = (ms: number) => new Date(ms).toLocaleDateString("sv-SE");
 export function Report({ session, problem }: { session: Session; problem: Problem }) {
   const [boards, setBoards] = useState<{ main: string; deepDive: string } | null>(null);
   const [failed, setFailed] = useState(false);
-  const full = session.mode === "full";
+  const full = hasDeepDives(session.mode);
   const wasLocked = has(session, "lock");
 
   // The page title is the file name the browser suggests.
@@ -52,25 +53,29 @@ export function Report({ session, problem }: { session: Session; problem: Proble
         <dl>
           <Fact name="Problem">{problem.prompt}</Fact>
           <Fact name="Scale">{problem.scale.join(". ")}.</Fact>
-          <Fact name="Twist">None (classic)</Fact>
+          <Fact name="Twist">{session.twistId ? findQuestion(problem, session.twistId)?.text : "None (classic)"}</Fact>
           <Fact name="Mode">{MODE_NAMES[session.mode]}</Fact>
-          <Fact name="Label level">Names only</Fact>
+          <Fact name="Label level">{session.mode === "redraw" ? "Doesn't apply" : LEVEL_NAMES[session.level]}</Fact>
           <Fact name="Date">{isoDate(session.startedAt)}</Fact>
           <Fact name="Planned">{minutes(totalBudgetMs(session.mode))}</Fact>
           <Fact name="Actual">{minutes(totalSpent(session, 0))}</Fact>
         </dl>
         <Timeline session={session} />
+        {session.level === "blank" && <FormatCheck session={session} />}
       </section>
 
-      <section className="page">
-        <h2>Written sections</h2>
-        {inOrderDone(session).map((s) => (
-          <div key={s}>
-            <h3>{SECTION_NAMES[s]}</h3>
-            {answers(FIELDS[s as keyof typeof FIELDS])}
-          </div>
-        ))}
-      </section>
+      {session.mode !== "redraw" && (
+        <section className="page">
+          <h2>Written sections</h2>
+          {inOrderDone(session).map((s) => (
+            <div key={s}>
+              <h3>{sectionName(session, s)}</h3>
+              {answers(fieldsOf(session, s))}
+            </div>
+          ))}
+          {drawnSections(session).length === 0 && <p className="empty">No sections were added</p>}
+        </section>
+      )}
 
       <BoardPage title="Main board" svg={boards?.main} />
 
@@ -103,7 +108,7 @@ export function Report({ session, problem }: { session: Session; problem: Proble
               <>
                 <p>Arrived at minute {minuteOf(session, "incidentStart")}.</p>
                 {question(session.incidentId!)}
-                {answers(FIELDS.incident)}
+                {answers(fieldsOf(session, "incident"))}
               </>
             ) : (
               <p className="empty">Not reached</p>
@@ -112,7 +117,7 @@ export function Report({ session, problem }: { session: Session; problem: Proble
           {wasLocked && <BoardPage title="Deep dive board" svg={boards?.deepDive} />}
           <section className="page">
             <h2>Final check</h2>
-            {answers(FIELDS.final)}
+            {answers(fieldsOf(session, "final"))}
           </section>
         </>
       )}
@@ -157,10 +162,25 @@ const BoardPage = ({ title, svg }: { title: string; svg: string | undefined }) =
   </section>
 );
 
+/** At the blank level: which parts of the format were missed or done late. */
+function FormatCheck({ session }: { session: Session }) {
+  const { missed, late, extra } = formatCheck(session);
+  return (
+    <>
+      <h2>The format, from memory</h2>
+      <ul>
+        <li>Missed: {missed.join(", ") || "nothing"}</li>
+        <li>Out of order: {late.join(", ") || "nothing"}</li>
+        {extra.length > 0 && <li>Not part of the format: {extra.join(", ")}</li>}
+      </ul>
+    </>
+  );
+}
+
 /** Written sections by when they were first opened, then the ones that never were. */
 function inOrderDone(s: Session): SectionId[] {
-  const drawn = boardSections(s.usesDataFlow);
-  const opened = s.events.flatMap((e) => (e.type === "open" && drawn.includes(e.section) ? [e.section] : []));
+  const drawn = drawnSections(s);
+  const opened = s.events.flatMap((e) => (e.type === "open" && drawn.includes(e.section as DrawnSection) ? [e.section] : []));
   return [...new Set([...opened, ...drawn])];
 }
 
@@ -173,8 +193,13 @@ function Timeline({ session }: { session: Session }) {
   const used = spent(session, 0);
   const total = totalSpent(session, 0);
   const plan = totalBudgetMs(session.mode);
-  const drawn = boardSections(session.usesDataFlow).filter((s) => s !== "dataFlow");
-  const rows: SectionId[] = session.mode === "full" ? [...drawn, "deepDives", "incident", "final"] : drawn;
+  const drawn = formatSections(session.mode, session.usesDataFlow).filter((s) => s !== "dataFlow");
+  const rows: SectionId[] = [
+    ...(used.unnamed ? (["unnamed"] as const) : []),
+    ...drawn,
+    ...drawnSections(session).filter((s) => s.startsWith("extra")),
+    ...(hasDeepDives(session.mode) ? (["deepDives", "incident", "final"] as const) : []),
+  ];
   const widest = 2 * Math.max(...rows.map((s) => budgetMs(session.mode, s)));
   const away = session.events.filter((e) => e.type === "away");
   const awayTotal = away.reduce((sum, e) => sum + e.until - e.at, 0);
@@ -195,14 +220,14 @@ function Timeline({ session }: { session: Session }) {
         <tbody>
           {rows.map((s) => {
             const planned = budgetMs(session.mode, s);
-            const actual = used[s] + (s === "design" ? used.dataFlow : 0);
+            const actual = (used[s] ?? 0) + (s === "design" ? used.dataFlow : 0);
             // Stops at twice the plan, so a session left open overnight stays readable.
-            const bar = Math.min(actual, planned * 2);
+            const bar = Math.min(actual, planned * 2 || widest);
             return (
               <tr key={s}>
-                <th>{s === "design" && session.usesDataFlow ? "4–5 Data flow and high-level design" : SECTION_NAMES[s]}</th>
-                <td>{minutes(planned)}</td>
-                <td>{minutes(actual)}{actual > planned && ` (${minutes(actual - planned)} over)`}</td>
+                <th>{s === "design" && session.usesDataFlow ? "4–5 Data flow and high-level design" : sectionName(session, s)}</th>
+                <td>{planned ? minutes(planned) : "–"}</td>
+                <td>{minutes(actual)}{planned > 0 && actual > planned && ` (${minutes(actual - planned)} over)`}</td>
                 <td className="bars">
                   <i className="planned" style={{ width: `${(planned / widest) * 100}%` }} />
                   <i className="actual" style={{ width: `${(bar / widest) * 100}%` }} />
