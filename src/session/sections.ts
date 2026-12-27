@@ -47,6 +47,10 @@ export const hasDeepDives = (mode: Mode) => DEEP_DIVE_COUNT[mode] > 0;
 
 export const budgetMs = (mode: Mode, section: SectionId) => (MINUTES[mode][section] ?? 0) * MINUTE;
 
+/** A mode's sections with their planned time, in order. */
+export const planOf = (mode: Mode) =>
+  (Object.keys(MINUTES[mode]) as SectionId[]).map((id) => ({ id, name: NAMES[id as keyof typeof NAMES], ms: budgetMs(mode, id) }));
+
 export const totalBudgetMs = (mode: Mode) =>
   Object.values(MINUTES[mode]).reduce<number>((sum, minutes) => sum + (minutes ?? 0), 0) * MINUTE;
 

@@ -55,6 +55,7 @@ export const Board = memo(function Board({ elements, zones, section, readOnly, o
     const start = elements as readonly BoardElement[];
     return {
       elements: complete(zones ? withZones(start, zones) : start),
+      appState: { viewBackgroundColor: "transparent" },
       scrollToContent: true,
     };
     // Excalidraw reads this once. Later changes go through its API.

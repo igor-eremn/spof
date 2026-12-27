@@ -128,6 +128,7 @@ test("a full round survives reloads at every stage and ends in a PDF", async ({ 
   await expectOnlyShown(page, [...dives, picked.deepDives[0]!.followUpId]);
 
   // The incident, with a reload in the middle.
+
   await toIncident(page);
   const seen = [...dives, picked.deepDives[0]!.followUpId, picked.incidentId!];
   await expectOnlyShown(page, seen);
@@ -398,7 +399,7 @@ test("a problem with data flow gets a fourth zone that shares the design's time"
 });
 
 test("a twisted standard round at the blank level, with sections named by hand", async ({ page }) => {
-  await start(page, "Standard", [/^Twisted/, /^Blank Nothing/]);
+  await start(page, "Standard", ["Twisted", /^Blank$/]);
   const { twistId } = await stored(page);
   await expectOnlyShown(page, [twistId!]);
   const names = page.getByRole("navigation").getByRole("button");
@@ -473,3 +474,41 @@ test("a session saved by 0.1 still opens", async ({ page }) => {
   await page.goto(address);
   await expect(page.getByRole("heading", { name: "1 Requirements" })).toBeVisible();
 });
+
+test("going to the lobby right after submitting shows the session as finished", async ({ page }) => {
+  await start(page, "Redraw", []);
+  await page.getByRole("button", { name: "Submit" }).click();
+  await page.getByRole("button", { name: "Submit it" }).click();
+  await page.getByRole("link", { name: "Lobby" }).click();
+  await expect(page.getByRole("heading", { name: "Past sessions" })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Start the clock" })).toBeVisible();
+});
+
+for (const on of [false, true]) {
+  test(`the incident is ${on ? "heard when the tone is on" : "silent unless asked"}`, async ({ page }) => {
+    await page.addInitScript(() => {
+      const w = window as unknown as { tones: number };
+      w.tones = 0;
+      window.AudioContext = class extends AudioContext {
+        constructor() {
+          super();
+          w.tones++;
+        }
+      };
+    });
+    const tones = () => page.evaluate(() => (window as unknown as { tones: number }).tones);
+    await start(page, "Full round", ["Names only"]);
+    if (on) await page.evaluate(() => localStorage.setItem("spof-sound", "on"));
+    await nav(page, "5 High-level design");
+    await page.getByRole("button", { name: "Lock the design" }).click();
+    await page.getByRole("button", { name: "Lock it" }).click();
+    await page.getByRole("button", { name: "Go to the final check" }).click();
+    await expect(incident(page)).toBeVisible();
+    expect(await tones()).toBe(on ? 1 : 0);
+    await saved(page);
+    await page.clock.runFor(3000);
+    await page.reload();
+    await expect(incident(page)).toBeVisible();
+    expect(await tones()).toBe(0);
+  });
+}

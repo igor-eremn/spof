@@ -19,15 +19,6 @@ export function useSession(id: string) {
   const current = useRef<Session | null>(null);
   const unsaved = useRef(false);
 
-  const update = useCallback<Update>((change) => {
-    if (!current.current) return;
-    const next = change(current.current, Date.now());
-    if (next === current.current) return;
-    current.current = next;
-    unsaved.current = true;
-    setSession(next);
-  }, []);
-
   const save = useCallback(async () => {
     if (!current.current || !unsaved.current) return;
     unsaved.current = false;
@@ -39,6 +30,17 @@ export function useSession(id: string) {
       setSaveFailed(true);
     }
   }, []);
+
+  const update = useCallback<Update>((change) => {
+    if (!current.current) return;
+    const next = change(current.current, Date.now());
+    if (next === current.current) return;
+    current.current = next;
+    unsaved.current = true;
+    setSession(next);
+    // The lobby may be opened before the next regular save, and must find the session finished.
+    if (has(next, "submit")) void save();
+  }, [save]);
 
   useEffect(() => {
     const abort = new AbortController();

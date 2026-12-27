@@ -6,12 +6,13 @@ import { Report } from "../report/Report";
 import { addSection, canEdit, endIncident, lock, openFollowUp, openSection, setBoard, setText, submit } from "../session/actions";
 import { currentSection, followUpOpen, has, remaining, spent, totalRemaining } from "../session/clock";
 import {
-  budgetMs, deepDiveFields, drawnSections, fieldsOf, followUpKey, hasDeepDives, HINTS, sectionName,
+  budgetMs, deepDiveFields, drawnSections, fieldsOf, followUpKey, hasDeepDives, HINTS, planOf, sectionName, totalBudgetMs,
 } from "../session/sections";
 import type { DrawnSection, FormatSection, Problem, SectionId, Session } from "../session/types";
 import { Clock, TimeSpent } from "./Clock";
 import { Fields } from "./Fields";
 import { Modal } from "./Modal";
+import { page, soundOn } from "./sound";
 import { useSession, type Update } from "./useSession";
 
 export function SessionScreen({ id }: { id: string }) {
@@ -76,6 +77,12 @@ function Room({ session, problem, now, update }: { session: Session; problem: Pr
     openedByDrawing.current = false;
   }, [viewed]);
 
+  const incidentAt = session.events.find((e) => e.type === "incidentStart")?.at;
+  useEffect(() => {
+    // Not again after a reload.
+    if (incident && incidentAt && Date.now() - incidentAt < 2000 && soundOn()) page();
+  }, [incident, incidentAt]);
+
   const onText = useCallback((key: string, value: string) => update((s) => setText(s, key, value)), [update]);
   const onMain = useCallback((els: readonly unknown[]) => update((s) => setBoard(s, "main", els)), [update]);
   const onDeepDive = useCallback((els: readonly unknown[]) => update((s) => setBoard(s, "deepDive", els)), [update]);
@@ -122,11 +129,12 @@ function Room({ session, problem, now, update }: { session: Session; problem: Pr
         )}
         <Clock label="Whole session" ms={totalLeft} />
       </header>
+      <Tape session={session} now={now} />
       {totalLeft < 0 && (
         <p role="status" className="banner">Time is up. You can keep working; the report will show the overtime.</p>
       )}
 
-      <div className="split" style={{ gridTemplateColumns: `${split}% 8px minmax(0, 1fr)` }}>
+      <div className="split" style={{ "--split": `${split}%` } as React.CSSProperties}>
         <div className="panel-left" ref={panel}>
           <details open>
             <summary>{problem.title}</summary>
@@ -246,6 +254,26 @@ function Room({ session, problem, now, update }: { session: Session; problem: Pr
           </div>
         </Modal>
       )}
+    </div>
+  );
+}
+
+/** The plan as a strip: each section as wide as its minutes, filled as they're spent. */
+function Tape({ session, now }: { session: Session; now: number }) {
+  const used = spent(session, now);
+  const total = totalBudgetMs(session.mode);
+  // At the blank level the strip would give the format away, so it shows only the whole session.
+  const parts =
+    session.level === "blank"
+      ? [{ id: "all", ms: total, used: total - totalRemaining(session, now) }]
+      : planOf(session.mode).map((p) => ({ ...p, used: used[p.id] + (p.id === "design" ? used.dataFlow : 0) }));
+  return (
+    <div className="tape" aria-hidden="true">
+      {parts.map((p) => (
+        <i key={p.id} className={p.used > p.ms ? "over" : ""} style={{ flexGrow: p.ms }}>
+          <b style={{ width: `${Math.min(1, p.used / p.ms) * 100}%` }} />
+        </i>
+      ))}
     </div>
   );
 }

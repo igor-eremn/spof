@@ -2,9 +2,11 @@ import { useEffect, useState } from "react";
 import { findProblem, generalIncidents, problems } from "../problems";
 import { startSession, submit } from "../session/actions";
 import { totalSpent } from "../session/clock";
-import { LEVEL_NAMES, MINUTE, MODE_NAMES, totalBudgetMs } from "../session/sections";
+import { LEVEL_NAMES, MINUTE, MODE_NAMES, planOf, totalBudgetMs } from "../session/sections";
 import type { Level, Mode, Session, Variant } from "../session/types";
 import { getFinished, getSession, getUnfinished, lockName, putSession, usedQuestionIds } from "../storage/db";
+import { Digits } from "./Clock";
+import { page, setSound, soundOn } from "./sound";
 
 const MODE_NOTES: Record<Mode, string> = {
   blank: "Requirements to high-level design. For a problem you haven't studied yet.",
@@ -25,6 +27,9 @@ const LEVEL_NOTES: Record<Level, string> = {
   blank: "Nothing. You add and name each section yourself.",
 };
 
+/** The longest section of any mode, so that the schedule's bars keep one scale. */
+const LONGEST_MS = 15 * MINUTE;
+
 const goTo = (id: string) => {
   location.hash = `#/session/${id}`;
 };
@@ -34,6 +39,7 @@ export function Lobby() {
   const [mode, setMode] = useState<Mode>("full");
   const [variant, setVariant] = useState<Variant>("classic");
   const [level, setLevel] = useState<Level>("labelled");
+  const [sound, setSoundState] = useState(soundOn);
   const [unfinished, setUnfinished] = useState<Session | null | undefined>();
   const [finished, setFinished] = useState<Session[]>([]);
   const [error, setError] = useState("");
@@ -85,98 +91,138 @@ export function Lobby() {
 
   return (
     <main className="lobby">
-      <h1>SPOF</h1>
-      <p className="tagline">A system design exam room where the only thing that can fail is you.</p>
-      {error && <p role="alert" className="warning">{error}</p>}
+      <section className="console">
+        <h1><img src={`${import.meta.env.BASE_URL}logo.svg`} alt="" width="56" height="56" /> SPOF</h1>
+        <p className="tagline">A system design exam room where the only thing that can fail is you.</p>
+        {error && <p role="alert" className="warning">{error}</p>}
 
-      {unfinished && (
-        <section className="panel" aria-label="Unfinished session">
-          <h2>{findProblem(unfinished.problemId)!.title} is still running</h2>
-          <p>
-            {MODE_NAMES[unfinished.mode]}, started {new Date(unfinished.startedAt).toLocaleString()}. The clock hasn't
-            stopped.
-          </p>
-          <div className="actions">
-            <button className="primary" onClick={() => goTo(unfinished.id)}>Resume</button>
-            <button onClick={() => submitAsItIs(unfinished.id)}>Submit as it is</button>
-          </div>
-        </section>
-      )}
+        {unfinished ? (
+          <section aria-label="Unfinished session">
+            <h2>{findProblem(unfinished.problemId)!.title} is still running</h2>
+            <p>
+              {MODE_NAMES[unfinished.mode]}, started {new Date(unfinished.startedAt).toLocaleString()}. The clock hasn't
+              stopped.
+            </p>
+            <div className="actions">
+              <button className="primary" onClick={() => goTo(unfinished.id)}>Resume</button>
+              <button onClick={() => submitAsItIs(unfinished.id)}>Submit as it is</button>
+            </div>
+          </section>
+        ) : (
+          <>
+            <p className="readout" aria-label={`${totalBudgetMs(mode) / MINUTE} minutes`}><Digits ms={totalBudgetMs(mode)} /></p>
+            <table className="schedule" aria-label="Schedule">
+              <tbody>
+                {planOf(mode).map((s) => (
+                  <tr key={s.id}>
+                    <th scope="row">{s.name}</th>
+                    <td><i style={{ width: `${(s.ms / LONGEST_MS) * 100}%` }} /></td>
+                    <td>{s.ms / MINUTE} min</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+            {unfinished === null && <button className="primary start" form="setup">Start the clock</button>}
+            <p className="quiet">There's no pause button. Your work stays in this browser.</p>
+          </>
+        )}
+      </section>
 
-      {unfinished === null && (
-        <form
-          onSubmit={(e) => {
-            e.preventDefault();
-            start();
-          }}
-        >
-          <Choices
-            legend="Problem"
-            value={problemId}
-            onChange={setProblemId}
-            options={problems.map((p) => ({ value: p.id, name: p.title, aside: p.difficulty }))}
-          />
-          <Choices
-            legend="Version"
-            value={variant}
-            onChange={setVariant}
-            options={(["classic", "twisted", "surprise"] as const).map((v) => ({ value: v, name: VARIANTS[v][0], note: VARIANTS[v][1] }))}
-          />
-          <Choices
-            legend="Mode"
-            value={mode}
-            onChange={setMode}
-            options={(["blank", "standard", "full", "redraw"] as const).map((m) => ({
-              value: m, name: MODE_NAMES[m], note: MODE_NOTES[m], aside: `${totalBudgetMs(m) / MINUTE} min`,
-            }))}
-          />
-          {mode !== "redraw" && (
-            <Choices
-              legend="What the board shows"
-              value={level}
-              onChange={setLevel}
-              options={(["labelled", "names", "blank"] as const).map((l) => ({ value: l, name: LEVEL_NAMES[l], note: LEVEL_NOTES[l] }))}
+      <div>
+        {unfinished === null && (
+          <form
+            id="setup"
+            onSubmit={(e) => {
+              e.preventDefault();
+              start();
+            }}
+          >
+            <fieldset className="problems">
+              <legend>Problem</legend>
+              {problems.map((p) => (
+                <label key={p.id}>
+                  <input type="radio" name="problem" checked={p.id === problemId} onChange={() => setProblemId(p.id)} />
+                  <span>{p.title}</span>
+                  <small>{p.difficulty}</small>
+                </label>
+              ))}
+            </fieldset>
+            <Switch
+              legend="Version"
+              value={variant}
+              onChange={setVariant}
+              options={{ classic: VARIANTS.classic[0], twisted: VARIANTS.twisted[0], surprise: VARIANTS.surprise[0] }}
+              note={VARIANTS[variant][1]}
             />
-          )}
-          <button className="primary">Start the clock</button>
-          <p className="quiet">There's no pause button. Your work stays in this browser.</p>
-        </form>
-      )}
+            <Switch legend="Mode" value={mode} onChange={setMode} options={MODE_NAMES} note={MODE_NOTES[mode]} />
+            {mode !== "redraw" && (
+              <Switch
+                legend="What the board shows"
+                value={level}
+                onChange={setLevel}
+                options={LEVEL_NAMES}
+                note={LEVEL_NOTES[level]}
+              />
+            )}
+            <label className="check">
+              <input
+                type="checkbox"
+                checked={sound}
+                onChange={(e) => {
+                  setSoundState(e.target.checked);
+                  setSound(e.target.checked);
+                  if (e.target.checked) page();
+                }}
+              />
+              Sound a tone when the incident arrives
+            </label>
+          </form>
+        )}
 
-      {finished.length > 0 && (
-        <section className="past" aria-label="Past sessions">
-          <h2>Past sessions</h2>
-          <ul>
-            {finished.map((s) => (
-              <li key={s.id}>
-                <a href={`#/session/${s.id}`}>
-                  <span>{findProblem(s.problemId)!.title}{s.twistId && ", twisted"}</span>
-                  <small>{MODE_NAMES[s.mode]}</small>
-                  <small>{new Date(s.startedAt).toLocaleDateString()}</small>
-                  <small>{Math.round(totalSpent(s, 0) / MINUTE)} min</small>
-                </a>
-              </li>
-            ))}
-          </ul>
-        </section>
-      )}
+        {finished.length > 0 && (
+          <section className="past" aria-label="Past sessions">
+            <h2>Past sessions</h2>
+            <ul>
+              {finished.map((s) => (
+                <li key={s.id}>
+                  <a href={`#/session/${s.id}`}>
+                    <span>{findProblem(s.problemId)!.title}{s.twistId && ", twisted"}</span>
+                    <small>{MODE_NAMES[s.mode]}</small>
+                    <small>{new Date(s.startedAt).toLocaleDateString()}</small>
+                    <small>{Math.round(totalSpent(s, 0) / MINUTE)} min</small>
+                  </a>
+                </li>
+              ))}
+            </ul>
+          </section>
+        )}
+      </div>
     </main>
   );
 }
 
-type Option<T> = { value: T; name: string; note?: string; aside?: string };
+type SwitchProps<T extends string> = {
+  legend: string;
+  value: T;
+  onChange: (value: T) => void;
+  options: Record<T, string>;
+  note: string;
+};
 
-function Choices<T extends string>(p: { legend: string; value: T; onChange: (value: T) => void; options: Option<T>[] }) {
+/** A row of positions, one of them on, with a line about the one that's on. */
+function Switch<T extends string>({ legend, value, onChange, options, note }: SwitchProps<T>) {
   return (
-    <fieldset>
-      <legend>{p.legend}</legend>
-      {p.options.map(({ value, name, note, aside }) => (
-        <label key={value} className="choice">
-          <input type="radio" name={p.legend} checked={value === p.value} onChange={() => p.onChange(value)} />
-          <span>{name}{note && <em>{note}</em>}</span>
-          {aside && <small>{aside}</small>}
-        </label>
-      ))}
+    <fieldset className="switch-row">
+      <legend>{legend}</legend>
+      <div>
+        {(Object.entries(options) as [T, string][]).map(([option, name]) => (
+          <label key={option}>
+            <input type="radio" name={legend} checked={option === value} onChange={() => onChange(option)} />
+            {name}
+          </label>
+        ))}
+      </div>
+      <p className="quiet">{note}</p>
     </fieldset>
   );
 }
