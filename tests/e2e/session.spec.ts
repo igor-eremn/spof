@@ -193,6 +193,31 @@ test("the locked board and text can't be changed", async ({ page }) => {
   await expect(page.getByRole("timer", { name: "6 Deep dives" })).toBeVisible();
 });
 
+test("drawing in another zone makes it the open section", async ({ page }) => {
+  await start(page, "Full round");
+  await page.clock.fastForward(1 * MIN);
+  await page.getByRole("button", { name: "Zoom out" }).click({ clickCount: 8 });
+  await page.clock.runFor(500);
+  const zoom = parseInt(await page.locator(".reset-zoom-button").innerText()) / 100;
+  // Zooming keeps the middle of the requirements zone in place. The next zone starts one gap below it.
+  await page.getByTestId("toolbar-rectangle").click({ force: true });
+  const box = (await page.locator(".board canvas.interactive").boundingBox())!;
+  const x = box.x + box.width / 2;
+  const y = box.y + box.height / 2 + 400 * zoom;
+  await page.mouse.move(x, y);
+  await page.mouse.down();
+  await page.mouse.move(x + 60 * zoom, y + 40 * zoom, { steps: 3 });
+  await page.mouse.up();
+  await expect(page.getByRole("timer", { name: "2 Core entities" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "2 Core entities" })).toBeVisible();
+  await page.clock.fastForward(1 * MIN);
+  await nav(page, "3 API");
+  await saved(page);
+  const s = await stored(page);
+  expect(s.events.flatMap((e) => (e.type === "open" ? [e.section] : []))).toEqual(["requirements", "entities", "api"]);
+  expect((await drawings(page))[0]).toMatchObject({ type: "rectangle", frameId: "zone-entities" });
+});
+
 test("finishing the deep dives early brings the incident", async ({ page }) => {
   await start(page, "Full round");
   await nav(page, "5 High-level design");

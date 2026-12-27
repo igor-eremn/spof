@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { deepDiveCopy, withZones, wrap, zoneBounds, type BoardElement } from "../src/board/zones";
+import { deepDiveCopy, sectionAt, withZones, wrap, zoneBounds, type BoardElement } from "../src/board/zones";
 
 const box = (id: string, extra: object = {}) =>
   ({ id, type: "rectangle", x: 700, y: 100, width: 100, height: 60, frameId: "zone-design", boundElements: null, ...extra }) as unknown as BoardElement;
@@ -40,6 +40,16 @@ it("zones don't overlap", () => {
   all.forEach((a, i) => all.slice(i + 1).forEach((b) => {
     expect(a.x + a.width <= b.x || a.y + a.height <= b.y).toBe(true);
   }));
+});
+
+it("sectionAt finds the zone under a point", () => {
+  const inside = (s: "entities" | "design") => {
+    const z = zoneBounds(s, false);
+    return { x: z.x + 5, y: z.y + 5 };
+  };
+  expect(sectionAt(withZones([], {}, false), inside("entities"))).toBe("entities");
+  expect(sectionAt(withZones([], {}, false), inside("design"))).toBe("design");
+  expect(sectionAt(withZones([], {}, false), { x: -50, y: -50 })).toBeNull();
 });
 
 it("wrap breaks at words, splits long ones and keeps line breaks", () => {

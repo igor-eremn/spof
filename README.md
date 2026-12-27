@@ -126,7 +126,7 @@ There are two boards per session.
 
 - Zones are Excalidraw frames with fixed ids. At the Blank level there are no frames until the user adds one.
 - Text goes one way, from a section's field to its zone. The mirrored text is locked on the board, so there's only one place to edit it.
-- Drawing is allowed in every zone.
+- Drawing is allowed in every zone. Starting to draw in a zone opens its section, so the clock and the text fields follow.
 - Choosing a section moves the board to its zone and puts the cursor in its field.
 
 ## Text fields

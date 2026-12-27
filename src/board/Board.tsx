@@ -2,10 +2,10 @@ import {
   CaptureUpdateAction, Excalidraw, getSceneVersion, restoreElements,
 } from "@excalidraw/excalidraw";
 import "@excalidraw/excalidraw/index.css";
-import type { ExcalidrawImperativeAPI } from "@excalidraw/excalidraw/types";
+import type { ExcalidrawImperativeAPI, ExcalidrawProps } from "@excalidraw/excalidraw/types";
 import { memo, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { SectionId } from "../session/types";
-import { withZones, type BoardElement } from "./zones";
+import { sectionAt, withZones, type BoardElement } from "./zones";
 
 /** On the main board: the typed text to show in its zones, and the section to bring into view. */
 export type Zones = { text: Record<string, string>; usesDataFlow: boolean; section: SectionId };
@@ -15,6 +15,8 @@ type Props = {
   zones?: Zones;
   readOnly: boolean;
   onChange: (elements: readonly unknown[]) => void;
+  /** Called when someone starts to draw or select in another section's zone. */
+  onSection?: (section: SectionId) => void;
 };
 
 // Everything that could replace the board, bypass its zones or fetch from another site.
@@ -39,12 +41,14 @@ const blockDrop = (e: React.DragEvent) => {
 /** Fills in the properties that new zone elements leave out. */
 const complete = (elements: readonly BoardElement[]) => restoreElements(elements, null);
 
-export const Board = memo(function Board({ elements, zones, readOnly, onChange }: Props) {
+export const Board = memo(function Board({ elements, zones, readOnly, onChange, onSection }: Props) {
   const [api, setApi] = useState<ExcalidrawImperativeAPI | null>(null);
   /** Excalidraw hands over its API before it has loaded the drawing. */
   const [loaded, setLoaded] = useState(false);
-  const latest = useRef({ zones, readOnly, onChange });
-  latest.current = { zones, readOnly, onChange };
+  const latest = useRef({ zones, readOnly, onChange, onSection });
+  latest.current = { zones, readOnly, onChange, onSection };
+  /** The section opened by drawing in it. The view must not move under the pointer. */
+  const openedHere = useRef<SectionId | null>(null);
   const lastVersion = useRef(-1);
 
   const initialData = useMemo(() => {
@@ -78,6 +82,18 @@ export const Board = memo(function Board({ elements, zones, readOnly, onChange }
     latest.current.onChange(repair(api));
   }, [api, repair]);
 
+  const handlePointerDown = useCallback<NonNullable<ExcalidrawProps["onPointerDown"]>>(
+    (tool, { origin }) => {
+      const { zones, readOnly, onSection } = latest.current;
+      if (!api || !zones || readOnly || tool.type === "hand" || tool.type === "laser") return;
+      const section = sectionAt(api.getSceneElements(), origin);
+      if (!section || section === zones.section) return;
+      openedHere.current = section;
+      onSection?.(section);
+    },
+    [api],
+  );
+
   const text = zones?.text;
   useEffect(() => {
     if (api && loaded && !latest.current.readOnly) repair(api);
@@ -86,6 +102,9 @@ export const Board = memo(function Board({ elements, zones, readOnly, onChange }
   const section = zones?.section;
   useEffect(() => {
     if (!api || !loaded) return;
+    const alreadyInView = section && openedHere.current === section;
+    openedHere.current = null;
+    if (alreadyInView) return;
     const zone = api.getSceneElements().find((e) => e.id === `zone-${section}`);
     const animate = !matchMedia("(prefers-reduced-motion: reduce)").matches;
     // The deep dive board has no sections, so it shows everything.
@@ -98,6 +117,7 @@ export const Board = memo(function Board({ elements, zones, readOnly, onChange }
         excalidrawAPI={setApi}
         initialData={initialData}
         onChange={handleChange}
+        onPointerDown={handlePointerDown}
         viewModeEnabled={readOnly}
         theme="dark"
         UIOptions={UI_OPTIONS}

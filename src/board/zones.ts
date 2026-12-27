@@ -104,6 +104,14 @@ export function withZones(
   return [...typed, ...drawings, ...frames];
 }
 
+/** The section whose zone is under a point, if any. */
+export function sectionAt(elements: readonly BoardElement[], { x, y }: { x: number; y: number }): SectionId | null {
+  const zone = elements.find(
+    (e) => e.id.startsWith("zone-") && e.type === "frame" && x >= e.x && x <= e.x + e.width && y >= e.y && y <= e.y + e.height,
+  );
+  return zone ? (zone.id.slice("zone-".length) as SectionId) : null;
+}
+
 /** The deep dive board's starting point: everything that isn't in zones 1 to 4. */
 export function deepDiveCopy(main: readonly BoardElement[]): BoardElement[] {
   const inLeftZone = (e: BoardElement) =>

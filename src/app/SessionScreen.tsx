@@ -49,6 +49,8 @@ function Room({ session, problem, now, update }: { session: Session; problem: Pr
   const [confirming, setConfirming] = useState<"lock" | "submit" | null>(null);
   const [split, setSplit] = useState(36);
   const panel = useRef<HTMLDivElement>(null);
+  /** Set while a section opens because of a drawing in its zone, which must keep the focus. */
+  const openedByDrawing = useRef(false);
   const viewed = reread ?? current;
   const mainShown = !isLocked || showLocked;
 
@@ -65,12 +67,20 @@ function Room({ session, problem, now, update }: { session: Session; problem: Pr
 
   useEffect(() => {
     panel.current?.scrollTo(0, 0);
-    panel.current?.querySelector("textarea")?.focus();
+    if (!openedByDrawing.current) panel.current?.querySelector("textarea")?.focus();
+    openedByDrawing.current = false;
   }, [viewed]);
 
   const onText = useCallback((key: string, value: string) => update((s) => setText(s, key, value)), [update]);
   const onMain = useCallback((els: readonly unknown[]) => update((s) => setBoard(s, "main", els)), [update]);
   const onDeepDive = useCallback((els: readonly unknown[]) => update((s) => setBoard(s, "deepDive", els)), [update]);
+  const onSection = useCallback(
+    (section: SectionId) => {
+      openedByDrawing.current = true;
+      update((s, now) => openSection(s, section, now));
+    },
+    [update],
+  );
   const editable = (key: string) => canEdit(session, key);
   const fieldProps = { text: session.text, editable, onText };
 
@@ -159,7 +169,7 @@ function Room({ session, problem, now, update }: { session: Session; problem: Pr
             </div>
           )}
           {mainShown ? (
-            <Board key={`main-${isLocked}`} elements={session.mainBoard} zones={zones} readOnly={isLocked} onChange={onMain} />
+            <Board key={`main-${isLocked}`} elements={session.mainBoard} zones={zones} readOnly={isLocked} onChange={onMain} onSection={onSection} />
           ) : (
             <Board key="deepDive" elements={session.deepDiveBoard} readOnly={false} onChange={onDeepDive} />
           )}
