@@ -124,7 +124,8 @@ export function withZones(elements: readonly BoardElement[], wantedZones: Zone[]
   const keep = (wanted: object & { id: string }) => {
     const current = existing.get(wanted.id) as Record<string, unknown> | undefined;
     const same = current && Object.entries(wanted).every(([key, value]) => current[key] === value);
-    return (same ? current : wanted) as unknown as BoardElement;
+    // The version must rise, or Board can't tell that the text changed and won't save it.
+    return (same ? current : { ...wanted, version: Number(current?.version ?? 0) + 1 }) as unknown as BoardElement;
   };
   const labels = zones.flatMap((z) => z.labels.map(keep));
   const frames = zones.map((z) => keep(z.frame));

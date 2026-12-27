@@ -512,3 +512,16 @@ for (const on of [false, true]) {
     expect(await tones()).toBe(0);
   });
 }
+
+test("text typed key by key reaches the saved board, the deep dive board and the report", async ({ page }) => {
+  await start(page, "Full round");
+  await nav(page, "5 High-level design");
+  await page.getByLabel("How one request moves").pressSequentially("Visitor asks the gateway");
+  await page.getByRole("button", { name: "Lock the design" }).click();
+  await page.getByRole("button", { name: "Lock it" }).click();
+  await boardReady(page);
+  await saved(page);
+  const { mainBoard, deepDiveBoard } = await stored(page);
+  const typed = (board: readonly unknown[]) => (board as { id: string; text?: string }[]).find((e) => e.id === "zone-text-design")?.text;
+  expect([typed(mainBoard), typed(deepDiveBoard)]).toEqual(["Visitor asks the gateway", "Visitor asks the gateway"]);
+});
