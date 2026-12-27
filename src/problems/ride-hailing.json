@@ -1,0 +1,182 @@
+{
+  "id": "ride-hailing",
+  "title": "Ride hailing",
+  "difficulty": "hard",
+  "prompt": "Design the part of a ride-hailing app that connects riders with drivers. A rider asks for a trip, a nearby driver is offered it, and both can follow each other on a map until the ride starts. A rider should know within seconds whether a car is coming.",
+  "scale": [
+    "5 million drivers sending their position every four seconds",
+    "20 million trips a day, concentrated in large cities",
+    "A driver should be found within ten seconds"
+  ],
+  "usesDataFlow": false,
+  "twists": [
+    {
+      "id": "rh-t1",
+      "text": "Up to three riders share one car, and new riders can join while it's moving.",
+      "stresses": ["route matching", "changing state"]
+    },
+    {
+      "id": "rh-t2",
+      "text": "Drivers bid for each trip, and the rider picks one of the offers.",
+      "stresses": ["auctions", "timeouts"]
+    },
+    {
+      "id": "rh-t3",
+      "text": "Phones have no signal in a quarter of the area you serve.",
+      "stresses": ["offline behaviour", "reconciliation"]
+    }
+  ],
+  "deepDives": [
+    {
+      "id": "rh-d1",
+      "text": "How do you find the drivers near a rider, when all of them are moving?",
+      "stresses": ["geospatial index", "write load"],
+      "followUps": [
+        {
+          "id": "rh-d1-f1",
+          "text": "It's midnight on New Year's Eve, and half of all requests come from one square kilometre. What happens to your index?",
+          "stresses": ["hot cells", "adaptive splitting"]
+        },
+        {
+          "id": "rh-d1-f2",
+          "text": "The nearest driver is on the other side of a river. How would you know?",
+          "stresses": ["distance and time", "routing"]
+        }
+      ]
+    },
+    {
+      "id": "rh-d2",
+      "text": "How do you make sure that one driver never gets two trips at once?",
+      "stresses": ["locking", "state machine"],
+      "followUps": [
+        {
+          "id": "rh-d2-f1",
+          "text": "The driver accepts just as the offer runs out. Who wins?",
+          "stresses": ["race conditions", "atomic transitions"]
+        },
+        {
+          "id": "rh-d2-f2",
+          "text": "The lock is held by a server that has just died. How long does that driver wait for work?",
+          "stresses": ["leases", "expiry"]
+        }
+      ]
+    },
+    {
+      "id": "rh-d3",
+      "text": "Over a million position updates arrive every second. What do you store, and what do you throw away?",
+      "stresses": ["stream ingestion", "retention"],
+      "followUps": [
+        {
+          "id": "rh-d3-f1",
+          "text": "A rider disputes the route from last Tuesday. Can you show it?",
+          "stresses": ["history", "storage tiers"]
+        },
+        {
+          "id": "rh-d3-f2",
+          "text": "Updates arrive late and out of order. Where is the car?",
+          "stresses": ["event time", "ordering"]
+        }
+      ]
+    },
+    {
+      "id": "rh-d4",
+      "text": "How does the rider see the car move smoothly on the map?",
+      "stresses": ["push updates", "interpolation"],
+      "followUps": [
+        {
+          "id": "rh-d4-f1",
+          "text": "A million people are watching a car right now. What does that do to your servers?",
+          "stresses": ["connections", "fan-out"]
+        },
+        {
+          "id": "rh-d4-f2",
+          "text": "The driver has turned around, and the rider's map says otherwise. What did you guess, and should you have?",
+          "stresses": ["prediction", "honesty in the interface"]
+        }
+      ]
+    },
+    {
+      "id": "rh-d5",
+      "text": "Prices go up when there are too few cars. How do you work out the price?",
+      "stresses": ["demand estimation", "streaming aggregates"],
+      "followUps": [
+        {
+          "id": "rh-d5-f1",
+          "text": "The rider saw one price and was charged another. How do you prevent that?",
+          "stresses": ["quotes", "expiry"]
+        },
+        {
+          "id": "rh-d5-f2",
+          "text": "Two riders on the same corner get different prices. Is that a bug?",
+          "stresses": ["consistency", "fairness"]
+        }
+      ]
+    },
+    {
+      "id": "rh-d6",
+      "text": "A trip goes through many states, on two phones and several services. How do you keep them in agreement?",
+      "stresses": ["state machine", "events"],
+      "followUps": [
+        {
+          "id": "rh-d6-f1",
+          "text": "The driver's phone dies halfway through the ride. How does the trip end?",
+          "stresses": ["timeouts", "recovery"]
+        },
+        {
+          "id": "rh-d6-f2",
+          "text": "The rider cancels while the driver marks them as picked up. What does each of them see?",
+          "stresses": ["conflicts", "authority"]
+        }
+      ]
+    }
+  ],
+  "incidents": [
+    {
+      "id": "rh-i1",
+      "text": "Drivers in one city appear in the sea, 300 km from where they are.",
+      "stresses": ["bad input", "validation"]
+    },
+    {
+      "id": "rh-i2",
+      "text": "The payment company is down, and 40,000 rides are about to end.",
+      "stresses": ["dependency failure", "degrade and settle later"]
+    },
+    {
+      "id": "rh-i3",
+      "text": "Offers in one large city have stopped going out. Everywhere else is fine.",
+      "stresses": ["isolation", "regional failure"]
+    },
+    {
+      "id": "rh-i4",
+      "text": "Riders are being sent drivers who went home an hour ago.",
+      "stresses": ["stale data", "expiry"]
+    },
+    {
+      "id": "rh-i5",
+      "text": "A map update has made every arrival time in the country three times too long.",
+      "stresses": ["rollback", "dependency change"]
+    }
+  ],
+  "reference": {
+    "mustCover": [
+      "An index by location that suits points which move all the time",
+      "Current positions kept in memory, apart from trip data",
+      "A step that reserves a driver, so that no driver gets two trips",
+      "Offers with a time limit, and a next driver if there's no answer",
+      "Defined trip states, with one service that decides on them",
+      "Live updates to both phones"
+    ],
+    "strongSignals": [
+      "An estimate of the position updates, used to choose the store",
+      "Splitting by region, so that a failure in one city stays there",
+      "Ranking by time to arrive instead of straight-line distance",
+      "Reservations that run out on their own"
+    ],
+    "commonMistakes": [
+      "Writing each position to the main database",
+      "Searching all drivers by distance",
+      "Offering one trip to many drivers without a rule for who wins",
+      "Assuming that phones are always connected"
+    ]
+  }
+}

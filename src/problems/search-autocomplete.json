@@ -1,0 +1,182 @@
+{
+  "id": "search-autocomplete",
+  "title": "Search autocomplete",
+  "difficulty": "medium",
+  "prompt": "Design the suggestions that appear while someone types in a search box. After each letter, the most likely searches are shown, based on what others have searched for. Suggestions have to appear faster than people type.",
+  "scale": [
+    "5 billion searches a day, with about six requests for each search",
+    "Suggestions within 100 ms, including the network",
+    "A new popular search should appear within an hour"
+  ],
+  "usesDataFlow": true,
+  "twists": [
+    {
+      "id": "sa-t1",
+      "text": "A sudden news event must show up in suggestions within one minute.",
+      "stresses": ["streaming", "freshness"]
+    },
+    {
+      "id": "sa-t2",
+      "text": "Suggestions must fit the person's own past searches, without sending them to the server.",
+      "stresses": ["on-device data", "privacy"]
+    },
+    {
+      "id": "sa-t3",
+      "text": "It must work well for languages without spaces and for people who mix two alphabets.",
+      "stresses": ["text processing", "transliteration"]
+    }
+  ],
+  "deepDives": [
+    {
+      "id": "sa-d1",
+      "text": "How do you find the best ten suggestions for a few letters so quickly?",
+      "stresses": ["prefix index", "precomputed results"],
+      "followUps": [
+        {
+          "id": "sa-d1-f1",
+          "text": "The letter \"a\" has 200 million matches. What do you do at build time so that it isn't slow?",
+          "stresses": ["precomputation", "top-k"]
+        },
+        {
+          "id": "sa-d1-f2",
+          "text": "How much memory does your structure need? Show me the sum.",
+          "stresses": ["estimation", "sharding"]
+        }
+      ]
+    },
+    {
+      "id": "sa-d2",
+      "text": "How do searches made today become suggestions tomorrow?",
+      "stresses": ["data pipeline", "aggregation"],
+      "followUps": [
+        {
+          "id": "sa-d2-f1",
+          "text": "Yesterday's hit is still first a month later. What did you forget?",
+          "stresses": ["time decay", "ranking"]
+        },
+        {
+          "id": "sa-d2-f2",
+          "text": "The nightly job failed. What do people see today?",
+          "stresses": ["fallback", "versioned data"]
+        }
+      ]
+    },
+    {
+      "id": "sa-d3",
+      "text": "You have a new set of suggestions. How do you put it on 500 servers without trouble?",
+      "stresses": ["rollout", "atomic switch"],
+      "followUps": [
+        {
+          "id": "sa-d3-f1",
+          "text": "Halfway through, one person gets different answers for each letter. Does that matter?",
+          "stresses": ["consistency", "sticky routing"]
+        },
+        {
+          "id": "sa-d3-f2",
+          "text": "The new set is bad. How quickly are you back on the old one?",
+          "stresses": ["rollback", "versioning"]
+        }
+      ]
+    },
+    {
+      "id": "sa-d4",
+      "text": "How do you split the data over several machines?",
+      "stresses": ["sharding", "skew"],
+      "followUps": [
+        {
+          "id": "sa-d4-f1",
+          "text": "Words that start with \"s\" are far more common than those with \"x\". Does your split care?",
+          "stresses": ["uneven load", "balancing"]
+        },
+        {
+          "id": "sa-d4-f2",
+          "text": "One of those machines is slow, not dead. What happens to the box?",
+          "stresses": ["tail latency", "hedging"]
+        }
+      ]
+    },
+    {
+      "id": "sa-d5",
+      "text": "Somebody types with a mistake in the second letter. What do they get?",
+      "stresses": ["fuzzy matching", "cost"],
+      "followUps": [
+        {
+          "id": "sa-d5-f1",
+          "text": "Now every request looks at 50 times more candidates. Where did your 100 ms go?",
+          "stresses": ["latency budget", "trade-offs"]
+        },
+        {
+          "id": "sa-d5-f2",
+          "text": "When is correcting the typing worse than showing nothing?",
+          "stresses": ["quality", "user trust"]
+        }
+      ]
+    },
+    {
+      "id": "sa-d6",
+      "text": "How do you keep harmful, private or invented searches out of the suggestions?",
+      "stresses": ["filtering", "abuse"],
+      "followUps": [
+        {
+          "id": "sa-d6-f1",
+          "text": "A group agrees to search for the same insult 100,000 times. Does it show up?",
+          "stresses": ["manipulation", "unique counting"]
+        },
+        {
+          "id": "sa-d6-f2",
+          "text": "Someone finds their own phone number in the suggestions. How did it get there?",
+          "stresses": ["privacy thresholds", "deletion"]
+        }
+      ]
+    }
+  ],
+  "incidents": [
+    {
+      "id": "sa-i1",
+      "text": "Every suggestion under one politician's name is an insult, and a journalist is calling.",
+      "stresses": ["emergency removal", "communication"]
+    },
+    {
+      "id": "sa-i2",
+      "text": "The suggestions are taking 900 ms, and the search page now waits for them.",
+      "stresses": ["timeouts", "decoupling"]
+    },
+    {
+      "id": "sa-i3",
+      "text": "Since the last update, nothing is suggested for searches with an accent.",
+      "stresses": ["encoding bug", "test coverage"]
+    },
+    {
+      "id": "sa-i4",
+      "text": "A new phone app sends a request for every letter, including when keys are held down.",
+      "stresses": ["client bug", "rate limiting"]
+    },
+    {
+      "id": "sa-i5",
+      "text": "The suggestions in one country are three weeks old, and nobody noticed.",
+      "stresses": ["staleness", "monitoring"]
+    }
+  ],
+  "reference": {
+    "mustCover": [
+      "A structure for prefixes with the best results stored ahead of time",
+      "An offline path that counts searches and builds that structure",
+      "Serving from memory, split over machines, with copies",
+      "A ranking rule that values recent searches more",
+      "Fewer requests, by waiting between letters and caching in the browser",
+      "A filter for things that must not be suggested"
+    ],
+    "strongSignals": [
+      "A latency budget that includes the network",
+      "Building new data beside the old, then switching in one step",
+      "A minimum number of different people before a search is suggested",
+      "Suggestions that fail silently and never block the search itself"
+    ],
+    "commonMistakes": [
+      "Querying the main database for each letter",
+      "Updating the structure on every search",
+      "Ignoring that a few prefixes get most of the traffic",
+      "Ranking by all-time counts"
+    ]
+  }
+}

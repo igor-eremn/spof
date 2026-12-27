@@ -10,34 +10,152 @@
   ],
   "usesDataFlow": false,
   "twists": [
-    { "id": "url-t1", "text": "Every link expires 24 hours after it's created, and an expired code can be used again.", "stresses": ["expiry", "cache invalidation"] },
-    { "id": "url-t2", "text": "Each link can be opened only once. The second visitor must see an error.", "stresses": ["consistency", "concurrency"] },
-    { "id": "url-t3", "text": "The owner can change where a link points at any time, and the change must reach everyone within five seconds.", "stresses": ["cache invalidation", "browser caching"] }
+    {
+      "id": "url-t1",
+      "text": "Every link expires 24 hours after it's created, and an expired code can be used again.",
+      "stresses": ["expiry", "cache invalidation"]
+    },
+    {
+      "id": "url-t2",
+      "text": "Each link can be opened only once. The second visitor must see an error.",
+      "stresses": ["consistency", "concurrency"]
+    },
+    {
+      "id": "url-t3",
+      "text": "The owner can change where a link points at any time, and the change must reach everyone within five seconds.",
+      "stresses": ["cache invalidation", "browser caching"]
+    }
   ],
   "deepDives": [
     {
       "id": "url-d1",
       "text": "How do you guarantee that two links never get the same code?",
       "stresses": ["unique ids", "coordination"],
-      "followUps": [{ "id": "url-d1-f1", "text": "The machine handing out codes dies. What happens to the next request?", "stresses": ["failover", "single point of failure"] }]
+      "followUps": [
+        {
+          "id": "url-d1-f1",
+          "text": "The machine handing out codes dies. What happens to the next request?",
+          "stresses": ["failover", "single point of failure"]
+        },
+        {
+          "id": "url-d1-f2",
+          "text": "You add a second data centre that must hand out codes even when it can't reach the first. How?",
+          "stresses": ["partitioned ids", "availability"]
+        }
+      ]
     },
     {
       "id": "url-d2",
       "text": "How do you keep redirects fast with far more reads than writes?",
       "stresses": ["caching", "read scaling"],
-      "followUps": [{ "id": "url-d2-f1", "text": "A link was just disabled for phishing. How soon does every visitor stop being redirected?", "stresses": ["cache invalidation", "browser caching"] }]
+      "followUps": [
+        {
+          "id": "url-d2-f1",
+          "text": "A link was just disabled for phishing. How soon does every visitor stop being redirected?",
+          "stresses": ["cache invalidation", "browser caching"]
+        },
+        {
+          "id": "url-d2-f2",
+          "text": "Your cache hit rate fell from 95% to 60% overnight, and nobody released anything. What might have happened?",
+          "stresses": ["cache behaviour", "diagnosis"]
+        }
+      ]
     },
     {
       "id": "url-d3",
       "text": "The product team wants click counts for the last hour. How, without slowing redirects?",
       "stresses": ["async processing", "stream aggregation"],
-      "followUps": [{ "id": "url-d3-f1", "text": "The counts are 3% too high. Where would you look first?", "stresses": ["duplicates", "idempotency"] }]
+      "followUps": [
+        {
+          "id": "url-d3-f1",
+          "text": "The counts are 3% too high. Where would you look first?",
+          "stresses": ["duplicates", "idempotency"]
+        },
+        {
+          "id": "url-d3-f2",
+          "text": "Now they want the count of different people, not clicks. What does that do to your storage?",
+          "stresses": ["approximate counting", "privacy"]
+        }
+      ]
+    },
+    {
+      "id": "url-d4",
+      "text": "Someone writes a script that walks through every possible code to collect private links. How do you make that useless?",
+      "stresses": ["security", "code design"],
+      "followUps": [
+        {
+          "id": "url-d4-f1",
+          "text": "Longer codes would help, but the product team wants them short. Where do you settle, and how did you get the number?",
+          "stresses": ["trade-offs", "estimation"]
+        },
+        {
+          "id": "url-d4-f2",
+          "text": "The script now runs from ten thousand addresses, slowly. What gives it away?",
+          "stresses": ["abuse detection", "rate limiting"]
+        }
+      ]
+    },
+    {
+      "id": "url-d5",
+      "text": "Customers want to choose their own code, such as a brand name. What changes in your design?",
+      "stresses": ["uniqueness", "data model"],
+      "followUps": [
+        {
+          "id": "url-d5-f1",
+          "text": "Two customers ask for the same name within a millisecond, in different data centres. Who gets it?",
+          "stresses": ["consistency", "conditional writes"]
+        },
+        {
+          "id": "url-d5-f2",
+          "text": "A custom name turns out to be one your generator would have made next week. What happens then?",
+          "stresses": ["collisions", "separate namespaces"]
+        }
+      ]
+    },
+    {
+      "id": "url-d6",
+      "text": "Links are kept for five years, and most are never opened again after a month. How do you store them?",
+      "stresses": ["storage tiers", "cost"],
+      "followUps": [
+        {
+          "id": "url-d6-f1",
+          "text": "Somebody opens one of the old ones. How long do they wait, and is that acceptable?",
+          "stresses": ["latency", "requirements"]
+        },
+        {
+          "id": "url-d6-f2",
+          "text": "How do you move two billion rows without redirects noticing?",
+          "stresses": ["migration", "zero downtime"]
+        }
+      ]
     }
   ],
   "incidents": [
-    { "id": "url-i1", "text": "One link is shown on live TV and gets 200,000 visits a second.", "stresses": ["hot key", "caching"] },
-    { "id": "url-i2", "text": "Someone creates ten million spam links overnight.", "stresses": ["abuse", "rate limiting"] },
-    { "id": "url-i3", "text": "A release sent visitors to the wrong pages for six minutes, and browsers cached those redirects.", "stresses": ["browser caching", "rollback"] }
+    {
+      "id": "url-i1",
+      "text": "One link is shown on live TV and gets 200,000 visits a second.",
+      "stresses": ["hot key", "caching"]
+    },
+    {
+      "id": "url-i2",
+      "text": "Someone creates ten million spam links overnight.",
+      "stresses": ["abuse", "rate limiting"]
+    },
+    {
+      "id": "url-i3",
+      "text": "A release sent visitors to the wrong pages for six minutes, and browsers cached those redirects.",
+      "stresses": ["browser caching", "rollback"]
+    },
+    {
+      "id": "url-i4",
+      "text": "The certificate for your short domain expires in two hours, and the renewal has been failing quietly for a week.",
+      "stresses": ["operations", "monitoring"]
+    },
+    {
+      "id": "url-i5",
+      "text": "A browser vendor has marked your whole domain as dangerous because of a few bad links.",
+      "stresses": ["reputation", "abuse handling"]
+    }
   ],
   "reference": {
     "mustCover": [

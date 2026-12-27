@@ -1,5 +1,10 @@
 [
   { "id": "gen-i1", "text": "Your main database is read-only for the next 20 minutes. What still works?", "stresses": ["graceful degradation"] },
   { "id": "gen-i2", "text": "The monthly bill tripled and traffic didn't. What do you check?", "stresses": ["cost", "diagnosis"] },
-  { "id": "gen-i3", "text": "Remove one component from your design. Which one, and what do you lose?", "stresses": ["simplicity", "trade-offs"] }
+  { "id": "gen-i3", "text": "Remove one component from your design. Which one, and what do you lose?", "stresses": ["simplicity", "trade-offs"] },
+  { "id": "gen-i4", "text": "A new colleague ran a script against the live system instead of the test one. You don't know yet what it changed.", "stresses": ["assessment", "backups"] },
+  { "id": "gen-i5", "text": "Your main region will be shut down for maintenance in one hour. You heard about it just now.", "stresses": ["failover", "planning"] },
+  { "id": "gen-i6", "text": "One of your engineers' laptops was stolen, unlocked, with access to everything.", "stresses": ["security", "access control"] },
+  { "id": "gen-i7", "text": "Customers report errors, and every graph you have looks normal. Where do you look first?", "stresses": ["observability", "diagnosis"] },
+  { "id": "gen-i8", "text": "The library that everything uses has a serious security hole, made public ten minutes ago.", "stresses": ["patching", "prioritisation"] }
 ]

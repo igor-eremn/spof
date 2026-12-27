@@ -1,0 +1,182 @@
+{
+  "id": "video-streaming",
+  "title": "Video streaming",
+  "difficulty": "hard",
+  "prompt": "Design a service where people upload videos and others watch them. An uploaded video should be watchable soon after it arrives, on anything from an old phone to a large television. Playback should start quickly and rarely stop to load.",
+  "scale": [
+    "500 hours of video uploaded every minute",
+    "1 billion views a day, most of them for a small share of the videos",
+    "Playback should start within two seconds"
+  ],
+  "usesDataFlow": true,
+  "twists": [
+    {
+      "id": "vs-t1",
+      "text": "Everything is live: viewers may be at most five seconds behind the camera.",
+      "stresses": ["low latency", "segmenting"]
+    },
+    {
+      "id": "vs-t2",
+      "text": "Uploads come from places where the connection rarely lasts longer than a minute.",
+      "stresses": ["resumable uploads", "small chunks"]
+    },
+    {
+      "id": "vs-t3",
+      "text": "Each video may be shown only in the countries its owner has chosen, and the choice can change at any time.",
+      "stresses": ["access control", "edge caching"]
+    }
+  ],
+  "deepDives": [
+    {
+      "id": "vs-d1",
+      "text": "What happens between the end of an upload and the first person watching?",
+      "stresses": ["processing pipeline", "orchestration"],
+      "followUps": [
+        {
+          "id": "vs-d1-f1",
+          "text": "A two-hour film takes three hours to process. How do you make that ten minutes?",
+          "stresses": ["parallel processing", "chunking"]
+        },
+        {
+          "id": "vs-d1-f2",
+          "text": "One chunk out of 400 fails every time. What does the uploader see?",
+          "stresses": ["partial failure", "retries"]
+        }
+      ]
+    },
+    {
+      "id": "vs-d2",
+      "text": "A viewer's connection keeps getting better and worse. How does playback adapt?",
+      "stresses": ["adaptive bitrate", "manifests"],
+      "followUps": [
+        {
+          "id": "vs-d2-f1",
+          "text": "Who decides on the quality, the player or the server? Why?",
+          "stresses": ["client control", "design choice"]
+        },
+        {
+          "id": "vs-d2-f2",
+          "text": "Everyone in one city has dropped to the lowest quality. Where do you look?",
+          "stresses": ["diagnosis", "network"]
+        }
+      ]
+    },
+    {
+      "id": "vs-d3",
+      "text": "How do the videos get close to the people who watch them?",
+      "stresses": ["CDN", "caching strategy"],
+      "followUps": [
+        {
+          "id": "vs-d3-f1",
+          "text": "Which videos do you not copy to the edge, and what do their viewers notice?",
+          "stresses": ["long tail", "cost"]
+        },
+        {
+          "id": "vs-d3-f2",
+          "text": "A video goes from ten views to ten million in an hour. Walk me through the first minute.",
+          "stresses": ["hot content", "request collapsing"]
+        }
+      ]
+    },
+    {
+      "id": "vs-d4",
+      "text": "Someone uploads 20 GB over hotel wifi, and it stops at 95%. What happens?",
+      "stresses": ["resumable upload", "integrity"],
+      "followUps": [
+        {
+          "id": "vs-d4-f1",
+          "text": "They continue from a different device. Does it still work?",
+          "stresses": ["session state", "identity"]
+        },
+        {
+          "id": "vs-d4-f2",
+          "text": "Where does the unfinished upload live, and for how long?",
+          "stresses": ["cleanup", "storage cost"]
+        }
+      ]
+    },
+    {
+      "id": "vs-d5",
+      "text": "You keep each video in eight sizes and three formats. Is that sensible for a video nobody watches?",
+      "stresses": ["storage cost", "on-demand processing"],
+      "followUps": [
+        {
+          "id": "vs-d5-f1",
+          "text": "A better format comes out that saves 30%. Do you convert the old videos?",
+          "stresses": ["migration", "cost and benefit"]
+        },
+        {
+          "id": "vs-d5-f2",
+          "text": "You delete the original file to save money. What did you just give up?",
+          "stresses": ["irreversible decisions", "durability"]
+        }
+      ]
+    },
+    {
+      "id": "vs-d6",
+      "text": "How do you count views so that creators can be paid by them?",
+      "stresses": ["counting", "fraud"],
+      "followUps": [
+        {
+          "id": "vs-d6-f1",
+          "text": "What is a view? Give me the rule and its weak point.",
+          "stresses": ["definitions", "abuse"]
+        },
+        {
+          "id": "vs-d6-f2",
+          "text": "The count shown on the page and the count on the invoice differ. Is that a bug?",
+          "stresses": ["consistency", "batch correction"]
+        }
+      ]
+    }
+  ],
+  "incidents": [
+    {
+      "id": "vs-i1",
+      "text": "The main delivery network that serves 80% of your traffic is failing in Europe.",
+      "stresses": ["multi-CDN", "failover"]
+    },
+    {
+      "id": "vs-i2",
+      "text": "Uploads work, but nothing uploaded in the past three hours has become watchable.",
+      "stresses": ["pipeline stall", "backlog"]
+    },
+    {
+      "id": "vs-i3",
+      "text": "A film that hasn't been released yet is on your site, with two million views and rising.",
+      "stresses": ["takedown", "propagation"]
+    },
+    {
+      "id": "vs-i4",
+      "text": "A new phone model shows a green picture instead of the video.",
+      "stresses": ["compatibility", "rollback"]
+    },
+    {
+      "id": "vs-i5",
+      "text": "Processing costs doubled this month, while uploads grew by 3%.",
+      "stresses": ["cost", "retry loops"]
+    }
+  ],
+  "reference": {
+    "mustCover": [
+      "Upload straight to file storage in pieces, not through the application servers",
+      "Background processing into several sizes, split so that it runs in parallel",
+      "Short segments and a list of them, so that the player can change quality",
+      "Delivery from places close to viewers",
+      "Separate storage for video files and for facts about them",
+      "A status for each video, from uploaded to ready"
+    ],
+    "strongSignals": [
+      "Traffic and storage estimates that show why the edge matters",
+      "Treating popular and rarely watched videos differently",
+      "Pipeline steps that can safely run twice",
+      "Making a low-quality version watchable first"
+    ],
+    "commonMistakes": [
+      "Sending whole files instead of segments",
+      "Processing during the upload request",
+      "Keeping video in a database",
+      "Ignoring the cost of delivery, which is most of the bill"
+    ]
+  }
+}

@@ -22,9 +22,9 @@ Rules:
 - usesDataFlow: true only for pipelines, where the order of steps matters.
 - twists: at least 3. Each must break an ordinary answer to the problem, not
   add a feature to it.
-- deepDives: at least 3, on different weak points. Each has at least one
-  follow-up that pushes on a likely answer.
-- incidents: at least 3. Each is a surprise during operation, in one or two
+- deepDives: at least 6, on different weak points, so that two full rounds
+  share none. Each has at least two follow-ups that push on a likely answer.
+- incidents: at least 5. Each is a surprise during operation, in one or two
   sentences, with a calm first action to find.
 - reference.mustCover: what a working answer needs. Allow for more than one
   correct design.

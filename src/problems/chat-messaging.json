@@ -1,0 +1,182 @@
+{
+  "id": "chat-messaging",
+  "title": "Chat messaging",
+  "difficulty": "hard",
+  "prompt": "Design a messaging app for one-to-one and group chats. Messages arrive in real time when the other person is online, and wait for them when they aren't. People use the same account on several devices, and expect the same history on each.",
+  "scale": [
+    "50 million people connected at the same time",
+    "40 billion messages a day",
+    "Groups have up to 1,000 members"
+  ],
+  "usesDataFlow": false,
+  "twists": [
+    {
+      "id": "ch-t1",
+      "text": "The servers must never be able to read a message, not even with full access to the database.",
+      "stresses": ["end-to-end encryption", "key management"]
+    },
+    {
+      "id": "ch-t2",
+      "text": "Messages can be edited for 15 minutes, and everyone must end up seeing the final version.",
+      "stresses": ["ordering", "conflict resolution"]
+    },
+    {
+      "id": "ch-t3",
+      "text": "Many users are on networks that drop every few minutes and allow only tiny amounts of data.",
+      "stresses": ["offline first", "efficient sync"]
+    }
+  ],
+  "deepDives": [
+    {
+      "id": "ch-d1",
+      "text": "A person has an open connection to one of a thousand servers. How does a message find the right one?",
+      "stresses": ["connection registry", "routing"],
+      "followUps": [
+        {
+          "id": "ch-d1-f1",
+          "text": "That server dies with 50,000 people on it. Describe the next 30 seconds.",
+          "stresses": ["reconnection storm", "recovery"]
+        },
+        {
+          "id": "ch-d1-f2",
+          "text": "The registry says that someone is connected, and they aren't. How does their message survive?",
+          "stresses": ["stale presence", "acknowledgement"]
+        }
+      ]
+    },
+    {
+      "id": "ch-d2",
+      "text": "How do you make sure that everyone in a chat sees messages in the same order?",
+      "stresses": ["sequence numbers", "ordering"],
+      "followUps": [
+        {
+          "id": "ch-d2-f1",
+          "text": "Two people send at the same moment from different continents. Who's first, and does it matter?",
+          "stresses": ["concurrency", "clocks"]
+        },
+        {
+          "id": "ch-d2-f2",
+          "text": "A phone receives message 41 and then message 43. What does it do?",
+          "stresses": ["gap detection", "resync"]
+        }
+      ]
+    },
+    {
+      "id": "ch-d3",
+      "text": "How do you show sent, delivered and read, and what does each one really promise?",
+      "stresses": ["delivery state", "semantics"],
+      "followUps": [
+        {
+          "id": "ch-d3-f1",
+          "text": "In a group of 1,000 people, how many updates does one message cause? What do you do about it?",
+          "stresses": ["fan-out", "aggregation"]
+        },
+        {
+          "id": "ch-d3-f2",
+          "text": "The sender's phone loses its connection right after sending. Will there be two copies when it retries?",
+          "stresses": ["idempotency", "client ids"]
+        }
+      ]
+    },
+    {
+      "id": "ch-d4",
+      "text": "How do you store 40 billion messages a day so that opening a chat is quick?",
+      "stresses": ["partitioning", "storage model"],
+      "followUps": [
+        {
+          "id": "ch-d4-f1",
+          "text": "One company's group has had ten years of constant traffic. What does your partition look like now?",
+          "stresses": ["large partitions", "bucketing"]
+        },
+        {
+          "id": "ch-d4-f2",
+          "text": "Someone opens a chat they last read in 2019. What's different about that request?",
+          "stresses": ["cold data", "storage tiers"]
+        }
+      ]
+    },
+    {
+      "id": "ch-d5",
+      "text": "A person signs in on a new laptop. How does it catch up with everything?",
+      "stresses": ["multi-device sync", "checkpoints"],
+      "followUps": [
+        {
+          "id": "ch-d5-f1",
+          "text": "Meanwhile, messages keep arriving. How do history and live messages meet without a hole?",
+          "stresses": ["stitching streams", "consistency"]
+        },
+        {
+          "id": "ch-d5-f2",
+          "text": "They delete a chat on the phone while the laptop is offline for a month. What happens when it comes back?",
+          "stresses": ["tombstones", "retention"]
+        }
+      ]
+    },
+    {
+      "id": "ch-d6",
+      "text": "How do you show who's online without most of your traffic being about it?",
+      "stresses": ["presence", "traffic reduction"],
+      "followUps": [
+        {
+          "id": "ch-d6-f1",
+          "text": "Someone in a lift goes on and off every five seconds. What do their 500 contacts see?",
+          "stresses": ["debouncing", "flapping"]
+        },
+        {
+          "id": "ch-d6-f2",
+          "text": "Would you drop this feature under heavy load? How, exactly?",
+          "stresses": ["load shedding", "feature flags"]
+        }
+      ]
+    }
+  ],
+  "incidents": [
+    {
+      "id": "ch-i1",
+      "text": "A mobile network in one country fails for a minute, and four million phones reconnect at once.",
+      "stresses": ["thundering herd", "admission control"]
+    },
+    {
+      "id": "ch-i2",
+      "text": "Messages in some group chats have been arriving in the wrong order since this morning.",
+      "stresses": ["ordering bug", "diagnosis"]
+    },
+    {
+      "id": "ch-i3",
+      "text": "A message that was sent to one person has appeared in a stranger's chat.",
+      "stresses": ["privacy breach", "first response"]
+    },
+    {
+      "id": "ch-i4",
+      "text": "One bot is sending 5,000 messages a second into a group of 1,000 people.",
+      "stresses": ["abuse", "isolation"]
+    },
+    {
+      "id": "ch-i5",
+      "text": "The database that holds recent messages is at 97% of its disk, and growing.",
+      "stresses": ["capacity", "triage"]
+    }
+  ],
+  "reference": {
+    "mustCover": [
+      "Long-lived connections for live delivery, with a reason for the protocol",
+      "A way to find which server holds a person's connection",
+      "Messages stored before the sender is told they were sent",
+      "An order within each chat that doesn't depend on phone clocks",
+      "Waiting messages for people who are offline, with push notifications",
+      "Storage split by chat, with recent messages quick to read"
+    ],
+    "strongSignals": [
+      "Client-made message ids, so that a retry doesn't create a copy",
+      "A position per device, so that each one catches up from where it stopped",
+      "A different path for large groups than for one-to-one chats",
+      "Reconnecting with random delays after a failure"
+    ],
+    "commonMistakes": [
+      "Trusting the time on the sender's phone for the order",
+      "Polling for new messages at this scale",
+      "Treating the open connection as proof of delivery",
+      "Updating a read receipt for every member on every message"
+    ]
+  }
+}

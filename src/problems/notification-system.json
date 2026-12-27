@@ -10,40 +10,152 @@
   ],
   "usesDataFlow": true,
   "twists": [
-    { "id": "ns-t1", "text": "Users have quiet hours in their own time zone. Nothing but security messages may arrive during them.", "stresses": ["scheduling", "time zones"] },
-    { "id": "ns-t2", "text": "If a push isn't opened within ten minutes, the same message goes out by SMS instead.", "stresses": ["delayed work", "state tracking"] },
-    { "id": "ns-t3", "text": "Similar notifications to one user within an hour must be merged into one.", "stresses": ["aggregation", "ordering"] }
+    {
+      "id": "ns-t1",
+      "text": "Users have quiet hours in their own time zone. Nothing but security messages may arrive during them.",
+      "stresses": ["scheduling", "time zones"]
+    },
+    {
+      "id": "ns-t2",
+      "text": "If a push isn't opened within ten minutes, the same message goes out by SMS instead.",
+      "stresses": ["delayed work", "state tracking"]
+    },
+    {
+      "id": "ns-t3",
+      "text": "Similar notifications to one user within an hour must be merged into one.",
+      "stresses": ["aggregation", "ordering"]
+    }
   ],
   "deepDives": [
     {
       "id": "ns-d1",
       "text": "A worker crashes after calling the SMS provider and before recording that it did. How do you avoid sending the message twice?",
       "stresses": ["idempotency", "delivery guarantees"],
-      "followUps": [{ "id": "ns-d1-f1", "text": "This provider has no way to recognise a repeated request. Which mistake do you prefer, twice or never, and for which messages?", "stresses": ["trade-offs", "at least once"] }]
+      "followUps": [
+        {
+          "id": "ns-d1-f1",
+          "text": "This provider has no way to recognise a repeated request. Which mistake do you prefer, twice or never, and for which messages?",
+          "stresses": ["trade-offs", "at least once"]
+        },
+        {
+          "id": "ns-d1-f2",
+          "text": "How long do you remember what you've already sent, and what does that cost at your scale?",
+          "stresses": ["deduplication window", "estimation"]
+        }
+      ]
     },
     {
       "id": "ns-d2",
       "text": "Marketing sends a campaign to 20 million users. How do password alerts still go out within five seconds?",
       "stresses": ["priority", "isolation"],
-      "followUps": [{ "id": "ns-d2-f1", "text": "Both go through the same email provider, and the campaign has used up its rate limit. What now?", "stresses": ["shared limits", "reserved capacity"] }]
+      "followUps": [
+        {
+          "id": "ns-d2-f1",
+          "text": "Both go through the same email provider, and the campaign has used up its rate limit. What now?",
+          "stresses": ["shared limits", "reserved capacity"]
+        },
+        {
+          "id": "ns-d2-f2",
+          "text": "An alert now takes nine seconds. Show me how you'd find which step is slow.",
+          "stresses": ["tracing", "observability"]
+        }
+      ]
     },
     {
       "id": "ns-d3",
       "text": "The email provider starts failing half of all requests. What does your system do over the next hour?",
       "stresses": ["retries", "backoff"],
-      "followUps": [{ "id": "ns-d3-f1", "text": "It recovers with six hours of messages waiting. Do you send them all?", "stresses": ["backlog", "expiry"] }]
+      "followUps": [
+        {
+          "id": "ns-d3-f1",
+          "text": "It recovers with six hours of messages waiting. Do you send them all?",
+          "stresses": ["backlog", "expiry"]
+        },
+        {
+          "id": "ns-d3-f2",
+          "text": "You switch to a second email provider. What could go wrong in the first ten minutes?",
+          "stresses": ["failover", "sender reputation"]
+        }
+      ]
     },
     {
       "id": "ns-d4",
       "text": "A user turns off a type of notification while thousands are already queued. When does it take effect?",
       "stresses": ["preferences", "staleness"],
-      "followUps": [{ "id": "ns-d4-f1", "text": "The preferences service is down. Do you send or hold?", "stresses": ["failure policy", "consent"] }]
+      "followUps": [
+        {
+          "id": "ns-d4-f1",
+          "text": "The preferences service is down. Do you send or hold?",
+          "stresses": ["failure policy", "consent"]
+        },
+        {
+          "id": "ns-d4-f2",
+          "text": "A law says you must prove what the user had chosen at the moment of sending. Can you?",
+          "stresses": ["audit", "history"]
+        }
+      ]
+    },
+    {
+      "id": "ns-d5",
+      "text": "A user has a phone, a tablet and a laptop. How do you decide where a push goes, and what happens to the others once it's read?",
+      "stresses": ["device registry", "synchronisation"],
+      "followUps": [
+        {
+          "id": "ns-d5-f1",
+          "text": "Half of the device addresses you hold belong to phones that were replaced. How do you find out?",
+          "stresses": ["stale data", "provider feedback"]
+        },
+        {
+          "id": "ns-d5-f2",
+          "text": "The user reads it on the laptop while offline, on a plane. What does the phone show?",
+          "stresses": ["eventual consistency", "offline"]
+        }
+      ]
+    },
+    {
+      "id": "ns-d6",
+      "text": "Teams want to change the wording of a message without a release, in 30 languages. How?",
+      "stresses": ["templates", "versioning"],
+      "followUps": [
+        {
+          "id": "ns-d6-f1",
+          "text": "Someone removes a variable that the calling team still sends, or adds one that it doesn't. When do you notice?",
+          "stresses": ["validation", "compatibility"]
+        },
+        {
+          "id": "ns-d6-f2",
+          "text": "A message was queued with the old wording. Which version goes out?",
+          "stresses": ["versioning", "consistency"]
+        }
+      ]
     }
   ],
   "incidents": [
-    { "id": "ns-i1", "text": "A calling team's bug has sent the same push to 2 million users four times, and it's still going.", "stresses": ["kill switch", "deduplication"] },
-    { "id": "ns-i2", "text": "Password reset emails have been landing in spam since this morning. Every dashboard is green.", "stresses": ["observability", "sender reputation"] },
-    { "id": "ns-i3", "text": "The queue is growing by a million messages a minute, and the workers say they're healthy.", "stresses": ["backpressure", "diagnosis"] }
+    {
+      "id": "ns-i1",
+      "text": "A calling team's bug has sent the same push to 2 million users four times, and it's still going.",
+      "stresses": ["kill switch", "deduplication"]
+    },
+    {
+      "id": "ns-i2",
+      "text": "Password reset emails have been landing in spam since this morning. Every dashboard is green.",
+      "stresses": ["observability", "sender reputation"]
+    },
+    {
+      "id": "ns-i3",
+      "text": "The queue is growing by a million messages a minute, and the workers say they're healthy.",
+      "stresses": ["backpressure", "diagnosis"]
+    },
+    {
+      "id": "ns-i4",
+      "text": "A test campaign with the text \"asdf please ignore\" has just gone to every user in one country.",
+      "stresses": ["safeguards", "communication"]
+    },
+    {
+      "id": "ns-i5",
+      "text": "The SMS bill for last night is 80 times higher than usual, all to numbers in one range.",
+      "stresses": ["fraud", "spending limits"]
+    }
   ],
   "reference": {
     "mustCover": [

@@ -1,0 +1,182 @@
+{
+  "id": "payment-system",
+  "title": "Payment system",
+  "difficulty": "hard",
+  "prompt": "Design the payment part of an online marketplace. A buyer pays once, the money goes through an outside payment company, and each seller in the order gets their share a few days later. The numbers must always add up, and nobody may ever be charged twice.",
+  "scale": [
+    "1 million orders a day, ten times more on sale days",
+    "One order has three sellers on average",
+    "Records must be kept for seven years"
+  ],
+  "usesDataFlow": false,
+  "twists": [
+    {
+      "id": "py-t1",
+      "text": "Buyers may pay in one currency while sellers are paid in another, and the rate moves in between.",
+      "stresses": ["exchange risk", "rounding"]
+    },
+    {
+      "id": "py-t2",
+      "text": "Buyers can pay an order in four monthly parts, and some will stop halfway.",
+      "stresses": ["recurring payments", "state over time"]
+    },
+    {
+      "id": "py-t3",
+      "text": "Two payment companies must be used at once, and either may disappear without warning.",
+      "stresses": ["routing", "failover"]
+    }
+  ],
+  "deepDives": [
+    {
+      "id": "py-d1",
+      "text": "The buyer presses Pay twice. How many charges are there, and why?",
+      "stresses": ["idempotency", "deduplication"],
+      "followUps": [
+        {
+          "id": "py-d1-f1",
+          "text": "The second press comes from another tab, with a new form. Is your answer the same?",
+          "stresses": ["key design", "order state"]
+        },
+        {
+          "id": "py-d1-f2",
+          "text": "How long do you remember the first press?",
+          "stresses": ["retention", "trade-offs"]
+        }
+      ]
+    },
+    {
+      "id": "py-d2",
+      "text": "You asked the payment company for a charge, and got no answer within 30 seconds. What state is the order in?",
+      "stresses": ["unknown outcomes", "state machine"],
+      "followUps": [
+        {
+          "id": "py-d2-f1",
+          "text": "You ask again, and hear \"unknown payment\". Is it safe to charge now?",
+          "stresses": ["consistency of third parties", "timing"]
+        },
+        {
+          "id": "py-d2-f2",
+          "text": "What does the buyer's screen say meanwhile?",
+          "stresses": ["user communication", "pending states"]
+        }
+      ]
+    },
+    {
+      "id": "py-d3",
+      "text": "How do you record money, so that you can show where each cent is?",
+      "stresses": ["double-entry ledger", "immutability"],
+      "followUps": [
+        {
+          "id": "py-d3-f1",
+          "text": "Someone made a wrong entry yesterday. How do you fix it?",
+          "stresses": ["corrections", "audit trail"]
+        },
+        {
+          "id": "py-d3-f2",
+          "text": "One cent is left over when you split 10.00 between three sellers. Who gets it?",
+          "stresses": ["rounding", "policy"]
+        }
+      ]
+    },
+    {
+      "id": "py-d4",
+      "text": "The payment company sends you a message when a charge succeeds. What can go wrong with that?",
+      "stresses": ["webhooks", "verification"],
+      "followUps": [
+        {
+          "id": "py-d4-f1",
+          "text": "\"Refunded\" arrives before \"paid\". What do you do?",
+          "stresses": ["out-of-order events", "state rules"]
+        },
+        {
+          "id": "py-d4-f2",
+          "text": "Your endpoint was down for an hour. How do you get what you missed?",
+          "stresses": ["recovery", "polling as a backup"]
+        }
+      ]
+    },
+    {
+      "id": "py-d5",
+      "text": "At the end of the day, your records and the payment company's differ by 214.50. How do you find out why?",
+      "stresses": ["reconciliation", "matching"],
+      "followUps": [
+        {
+          "id": "py-d5-f1",
+          "text": "The difference is always there at midnight and gone by morning. What is it?",
+          "stresses": ["cut-off times", "time zones"]
+        },
+        {
+          "id": "py-d5-f2",
+          "text": "Who may fix a difference by hand, and what stops them from stealing?",
+          "stresses": ["separation of duties", "controls"]
+        }
+      ]
+    },
+    {
+      "id": "py-d6",
+      "text": "A buyer returns one of three items, after the sellers have been paid. Walk me through the money.",
+      "stresses": ["refunds", "negative balances"],
+      "followUps": [
+        {
+          "id": "py-d6-f1",
+          "text": "That seller has closed the account and left. Who pays?",
+          "stresses": ["risk", "reserves"]
+        },
+        {
+          "id": "py-d6-f2",
+          "text": "The buyer also asked their bank to reverse the payment. Can they get the money twice?",
+          "stresses": ["chargebacks", "state conflicts"]
+        }
+      ]
+    }
+  ],
+  "incidents": [
+    {
+      "id": "py-i1",
+      "text": "3,000 buyers were charged twice in the past 20 minutes, and it's still going on.",
+      "stresses": ["stopping harm", "refunds"]
+    },
+    {
+      "id": "py-i2",
+      "text": "All seller payouts for today went out twice.",
+      "stresses": ["recovery of funds", "safeguards"]
+    },
+    {
+      "id": "py-i3",
+      "text": "A developer finds full card numbers in the log files.",
+      "stresses": ["security incident", "compliance"]
+    },
+    {
+      "id": "py-i4",
+      "text": "The payment company now refuses one in four cards. Last week it was one in 20.",
+      "stresses": ["diagnosis", "dependency change"]
+    },
+    {
+      "id": "py-i5",
+      "text": "Someone is testing stolen cards on your checkout, thousands an hour, for tiny amounts.",
+      "stresses": ["card testing fraud", "rate limiting"]
+    }
+  ],
+  "reference": {
+    "mustCover": [
+      "A key for each payment, so that a repeated request charges once",
+      "Payment states that include \"we don't know yet\"",
+      "A ledger where entries are added and never changed, and always balance",
+      "Card data kept out of the system, by using the payment company's own form or tokens",
+      "Checked and repeatable handling of messages from the payment company",
+      "A daily comparison with the payment company's records"
+    ],
+    "strongSignals": [
+      "Saving the intention to charge before making the call",
+      "Payouts to sellers as a separate process with its own safeguards",
+      "Amounts in whole cents, with a rule for what's left over",
+      "Alerts on money that doesn't add up, not only on errors"
+    ],
+    "commonMistakes": [
+      "Using floating-point numbers for money",
+      "Treating a timeout as a failure",
+      "Updating a balance without keeping what caused it",
+      "Trying again without a key"
+    ]
+  }
+}

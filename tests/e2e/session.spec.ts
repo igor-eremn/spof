@@ -238,26 +238,28 @@ test("finishing the deep dives early brings the incident", async ({ page }) => {
   await page.getByRole("button", { name: "Go to the final check" }).click();
   await expect(incident(page)).toBeVisible();
 
-  // The next session on this problem picks an incident that hasn't been used.
+  // The next session on this problem asks different questions.
   await saved(page);
-  const first = (await stored(page)).incidentId;
+  const first = await stored(page);
   await page.goto("#/");
   await page.getByRole("button", { name: "Submit as it is" }).click();
   await page.getByRole("link", { name: "Lobby" }).click();
   await page.getByRole("button", { name: "Start the clock" }).click();
   await boardReady(page);
-  const ids = await page.evaluate(
+  const both = await page.evaluate(
     () =>
-      new Promise<(string | null)[]>((resolve) => {
+      new Promise<Session[]>((resolve) => {
         const open = indexedDB.open("spof");
         open.onsuccess = () => {
           const all = open.result.transaction("sessions").objectStore("sessions").getAll();
-          all.onsuccess = () => resolve(all.result.map((s: Session) => s.incidentId));
+          all.onsuccess = () => resolve(all.result);
         };
       }),
   );
-  expect(ids).toHaveLength(2);
-  expect(ids.filter((id) => id === first)).toHaveLength(1);
+  const second = both.find((s) => s.id !== first.id)!;
+  expect(second.incidentId).not.toBe(first.incidentId);
+  const asked = new Set(first.deepDives.map((d) => d.id));
+  expect(second.deepDives.filter((d) => asked.has(d.id))).toEqual([]);
 });
 
 test("a failed save warns until one succeeds", async ({ page }) => {

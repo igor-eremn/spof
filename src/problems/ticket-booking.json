@@ -1,0 +1,182 @@
+{
+  "id": "ticket-booking",
+  "title": "Ticket booking",
+  "difficulty": "medium",
+  "prompt": "Design a site that sells tickets for concerts and sports. People look for an event, pick seats on a map and pay for them. For popular events, far more people want tickets than there are seats, and all of them arrive in the same minute.",
+  "scale": [
+    "10 million visitors when a big sale opens, for 60,000 seats",
+    "An ordinary day has 100 times less traffic",
+    "A chosen seat is held for ten minutes while the buyer pays"
+  ],
+  "usesDataFlow": false,
+  "twists": [
+    {
+      "id": "tb-t1",
+      "text": "There are no fixed seats, and people may buy up to six places that must be next to each other.",
+      "stresses": ["allocation", "contention"]
+    },
+    {
+      "id": "tb-t2",
+      "text": "Tickets can be sold on, and only the latest owner may get in.",
+      "stresses": ["ownership transfer", "offline checking"]
+    },
+    {
+      "id": "tb-t3",
+      "text": "Seats are given by lottery: everyone has a day to enter, and each person may enter once.",
+      "stresses": ["fairness", "identity"]
+    }
+  ],
+  "deepDives": [
+    {
+      "id": "tb-d1",
+      "text": "Two people choose the same seat at the same moment. What happens, step by step?",
+      "stresses": ["concurrency control", "transactions"],
+      "followUps": [
+        {
+          "id": "tb-d1-f1",
+          "text": "One of them sees the seat as free for 30 more seconds. Is that acceptable?",
+          "stresses": ["stale reads", "user experience"]
+        },
+        {
+          "id": "tb-d1-f2",
+          "text": "Would your answer hold for one general admission event with 60,000 identical places?",
+          "stresses": ["counter contention", "inventory"]
+        }
+      ]
+    },
+    {
+      "id": "tb-d2",
+      "text": "A buyer holds a seat and walks away. How does the seat come back?",
+      "stresses": ["expiry", "leases"],
+      "followUps": [
+        {
+          "id": "tb-d2-f1",
+          "text": "They pay in the last second of the ten minutes. Do they get the seat?",
+          "stresses": ["race conditions", "boundary cases"]
+        },
+        {
+          "id": "tb-d2-f2",
+          "text": "The job that frees seats has been stuck for an hour. Who notices first, you or the buyers?",
+          "stresses": ["monitoring", "lazy expiry"]
+        }
+      ]
+    },
+    {
+      "id": "tb-d3",
+      "text": "The payment company takes the money, and its answer never reaches you. What now?",
+      "stresses": ["idempotency", "reconciliation"],
+      "followUps": [
+        {
+          "id": "tb-d3-f1",
+          "text": "The seat was sold to someone else in the meantime. What do you tell the first buyer?",
+          "stresses": ["compensation", "communication"]
+        },
+        {
+          "id": "tb-d3-f2",
+          "text": "How do you find such cases before customers do?",
+          "stresses": ["reconciliation jobs", "auditing"]
+        }
+      ]
+    },
+    {
+      "id": "tb-d4",
+      "text": "Ten million people arrive within a minute. How do you keep the site up?",
+      "stresses": ["waiting room", "admission control"],
+      "followUps": [
+        {
+          "id": "tb-d4-f1",
+          "text": "Someone with a queue place opens it on five devices. How many buyers is that?",
+          "stresses": ["tokens", "identity"]
+        },
+        {
+          "id": "tb-d4-f2",
+          "text": "How do you decide how many people to let in at once?",
+          "stresses": ["throughput estimation", "feedback control"]
+        }
+      ]
+    },
+    {
+      "id": "tb-d5",
+      "text": "The seat map is loaded by millions of people and changes every second. How do you serve it?",
+      "stresses": ["read scaling", "near-real-time updates"],
+      "followUps": [
+        {
+          "id": "tb-d5-f1",
+          "text": "Your cache is two seconds old. How many failed clicks does that cause in a big sale?",
+          "stresses": ["staleness", "estimation"]
+        },
+        {
+          "id": "tb-d5-f2",
+          "text": "Would you send changes to everyone, or let them ask?",
+          "stresses": ["push and pull", "connection cost"]
+        }
+      ]
+    },
+    {
+      "id": "tb-d6",
+      "text": "Resellers use programs to buy tickets faster than people can. What do you do about it?",
+      "stresses": ["bot detection", "fairness"],
+      "followUps": [
+        {
+          "id": "tb-d6-f1",
+          "text": "Your check has also blocked a school that shares one address. How do they get their tickets?",
+          "stresses": ["false positives", "appeals"]
+        },
+        {
+          "id": "tb-d6-f2",
+          "text": "You find 3,000 tickets sold to one reseller yesterday. Now what?",
+          "stresses": ["after-the-fact enforcement", "policy"]
+        }
+      ]
+    }
+  ],
+  "incidents": [
+    {
+      "id": "tb-i1",
+      "text": "The biggest sale of the year opened four minutes ago, and nobody gets past the payment page.",
+      "stresses": ["dependency failure", "pausing a sale"]
+    },
+    {
+      "id": "tb-i2",
+      "text": "212 seats have been sold twice for tonight's concert.",
+      "stresses": ["overselling", "customer handling"]
+    },
+    {
+      "id": "tb-i3",
+      "text": "An event was put on sale with all prices set to 1 instead of 100. 900 tickets are gone.",
+      "stresses": ["business decision", "stopping a sale"]
+    },
+    {
+      "id": "tb-i4",
+      "text": "The waiting room lets everyone in at once.",
+      "stresses": ["control failure", "load shedding"]
+    },
+    {
+      "id": "tb-i5",
+      "text": "Ticket checks at the stadium are offline, with 40,000 people outside.",
+      "stresses": ["offline operation", "fallback"]
+    }
+  ],
+  "reference": {
+    "mustCover": [
+      "A temporary hold on a seat, which runs out by itself",
+      "A guarantee in the database that a seat is sold once",
+      "Payment steps that can be repeated safely",
+      "A waiting room or another limit in front of a big sale",
+      "Event pages and seat maps served from a cache, apart from booking",
+      "Defined states for a booking, from held to paid or released"
+    ],
+    "strongSignals": [
+      "Different treatment for the rare huge sale and the quiet normal day",
+      "Checking for expired holds when reading, not only with a cleanup job",
+      "A regular comparison of payments and bookings",
+      "An estimate of how many buyers per second the booking step can take"
+    ],
+    "commonMistakes": [
+      "Holding a database lock while the buyer types a card number",
+      "Relying on the seat map to prevent double sales",
+      "Planning only for average traffic",
+      "Adding a queue without saying who may leave it, and when"
+    ]
+  }
+}

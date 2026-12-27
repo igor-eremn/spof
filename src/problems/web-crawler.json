@@ -1,0 +1,182 @@
+{
+  "id": "web-crawler",
+  "title": "Web crawler",
+  "difficulty": "medium",
+  "prompt": "Design a crawler that visits web pages, saves their contents and follows their links to find more. The saved pages will be used to build a search index. It must be polite to the sites it visits and shouldn't fetch the same page over and over.",
+  "scale": [
+    "5 billion pages, revisited about once a month",
+    "The average page is 500 KB before compression",
+    "At most one request a second to any one site, unless the site says otherwise"
+  ],
+  "usesDataFlow": true,
+  "twists": [
+    {
+      "id": "wc-t1",
+      "text": "News sites must be visited again within two minutes of a change, without visiting everything more often.",
+      "stresses": ["prioritisation", "change detection"]
+    },
+    {
+      "id": "wc-t2",
+      "text": "Most pages show nothing until their scripts have run.",
+      "stresses": ["rendering cost", "resource isolation"]
+    },
+    {
+      "id": "wc-t3",
+      "text": "You have 20 machines, not thousands, and may choose which billion pages matter.",
+      "stresses": ["prioritisation", "budget"]
+    }
+  ],
+  "deepDives": [
+    {
+      "id": "wc-d1",
+      "text": "What decides which page is fetched next?",
+      "stresses": ["frontier design", "priority"],
+      "followUps": [
+        {
+          "id": "wc-d1-f1",
+          "text": "A single site has 40 million pages waiting. How do the others still get their turn?",
+          "stresses": ["fairness", "per-host queues"]
+        },
+        {
+          "id": "wc-d1-f2",
+          "text": "The machine that holds part of this list dies. Which pages are lost, and does it matter?",
+          "stresses": ["durability", "recovery"]
+        }
+      ]
+    },
+    {
+      "id": "wc-d2",
+      "text": "How do you keep to one request a second for a site, with hundreds of machines fetching?",
+      "stresses": ["politeness", "coordination"],
+      "followUps": [
+        {
+          "id": "wc-d2-f1",
+          "text": "Ten thousand small sites share one server, and you're bringing it down. How would you know?",
+          "stresses": ["shared hosting", "feedback signals"]
+        },
+        {
+          "id": "wc-d2-f2",
+          "text": "A site changes its rules for crawlers while you have a million of its pages queued. What happens?",
+          "stresses": ["robots rules", "cache lifetime"]
+        }
+      ]
+    },
+    {
+      "id": "wc-d3",
+      "text": "How do you know that you've already seen an address, among billions?",
+      "stresses": ["deduplication", "probabilistic structures"],
+      "followUps": [
+        {
+          "id": "wc-d3-f1",
+          "text": "Your method is sometimes wrong. In which direction, and what does that cost?",
+          "stresses": ["false positives", "trade-offs"]
+        },
+        {
+          "id": "wc-d3-f2",
+          "text": "The same page is reachable through 300 slightly different addresses. What do you do?",
+          "stresses": ["URL normalisation", "canonical pages"]
+        }
+      ]
+    },
+    {
+      "id": "wc-d4",
+      "text": "A calendar page links to the next month, for ever. How does your crawler get out?",
+      "stresses": ["crawler traps", "limits"],
+      "followUps": [
+        {
+          "id": "wc-d4-f1",
+          "text": "Your limit has also cut off a large, honest site. How do you tell the two apart?",
+          "stresses": ["heuristics", "quality signals"]
+        },
+        {
+          "id": "wc-d4-f2",
+          "text": "Who looks at what was cut off, and how often?",
+          "stresses": ["operations", "feedback loop"]
+        }
+      ]
+    },
+    {
+      "id": "wc-d5",
+      "text": "How do you store 5 billion pages so that the indexing team can read all of them every week?",
+      "stresses": ["bulk storage", "file layout"],
+      "followUps": [
+        {
+          "id": "wc-d5-f1",
+          "text": "They ask for one single page, right now. Can they have it?",
+          "stresses": ["random access", "indexing"]
+        },
+        {
+          "id": "wc-d5-f2",
+          "text": "A third of the pages are nearly identical copies. Do you keep them?",
+          "stresses": ["near-duplicate detection", "cost"]
+        }
+      ]
+    },
+    {
+      "id": "wc-d6",
+      "text": "When do you visit a page again?",
+      "stresses": ["freshness", "scheduling"],
+      "followUps": [
+        {
+          "id": "wc-d6-f1",
+          "text": "It hasn't changed in 20 visits. And then it does. How long until you notice?",
+          "stresses": ["adaptive intervals", "trade-offs"]
+        },
+        {
+          "id": "wc-d6-f2",
+          "text": "How do you check for a change without downloading the page?",
+          "stresses": ["conditional requests", "bandwidth"]
+        }
+      ]
+    }
+  ],
+  "incidents": [
+    {
+      "id": "wc-i1",
+      "text": "A lawyer writes that your crawler has been downloading a hospital's patient records.",
+      "stresses": ["legal", "containment", "deletion"]
+    },
+    {
+      "id": "wc-i2",
+      "text": "The number of pages fetched is normal, but 90% of them turn out to be the same error page.",
+      "stresses": ["silent failure", "quality checks"]
+    },
+    {
+      "id": "wc-i3",
+      "text": "A name server you depend on has slowed down, and every fetching machine is waiting for it.",
+      "stresses": ["DNS", "timeouts", "caching"]
+    },
+    {
+      "id": "wc-i4",
+      "text": "A site owner posts that you've knocked their charity offline. The post has a million views.",
+      "stresses": ["politeness failure", "communication"]
+    },
+    {
+      "id": "wc-i5",
+      "text": "Your list of pages to visit has grown from two billion to 60 billion since Friday.",
+      "stresses": ["trap", "unbounded growth"]
+    }
+  ],
+  "reference": {
+    "mustCover": [
+      "An ordered path from address to fetch, parse, store and new links",
+      "A list of pages to visit that has priorities and a queue per site",
+      "A limit per site that holds across all machines, and respect for the site's own rules",
+      "A check for pages already seen, and for copies of the same content",
+      "Separate storage for page contents and for facts about pages",
+      "Timeouts, limited retries, and limits on size and depth"
+    ],
+    "strongSignals": [
+      "Assigning each site to one machine, so that politeness needs no coordination",
+      "Revisiting pages at a pace based on how often they've changed",
+      "Bandwidth and storage estimates that set the number of machines",
+      "Treating name lookups as a bottleneck of their own"
+    ],
+    "commonMistakes": [
+      "One shared queue with no notion of sites",
+      "Following links without any limit",
+      "Keeping every seen address in the memory of one machine",
+      "Forgetting that parsing can fail or hang on a hostile page"
+    ]
+  }
+}

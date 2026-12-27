@@ -10,40 +10,152 @@
   ],
   "usesDataFlow": false,
   "twists": [
-    { "id": "rl-t1", "text": "The API now runs in four regions, and one customer's limit covers all of them together.", "stresses": ["global state", "latency"] },
-    { "id": "rl-t2", "text": "Requests over the limit must wait their turn and be answered later instead of being refused.", "stresses": ["queueing", "fairness"] },
-    { "id": "rl-t3", "text": "Requests have different costs, and the cost is known only after the request finishes.", "stresses": ["reservation", "correction"] }
+    {
+      "id": "rl-t1",
+      "text": "The API now runs in four regions, and one customer's limit covers all of them together.",
+      "stresses": ["global state", "latency"]
+    },
+    {
+      "id": "rl-t2",
+      "text": "Requests over the limit must wait their turn and be answered later instead of being refused.",
+      "stresses": ["queueing", "fairness"]
+    },
+    {
+      "id": "rl-t3",
+      "text": "Requests have different costs, and the cost is known only after the request finishes.",
+      "stresses": ["reservation", "correction"]
+    }
   ],
   "deepDives": [
     {
       "id": "rl-d1",
       "text": "Which counting method do you use, and what happens to a customer who sends a burst right at the edge of a time window?",
       "stresses": ["algorithms", "accuracy"],
-      "followUps": [{ "id": "rl-d1-f1", "text": "Your largest customer says they were refused at 80% of their limit. How could they be right?", "stresses": ["accuracy", "observability"] }]
+      "followUps": [
+        {
+          "id": "rl-d1-f1",
+          "text": "Your largest customer says they were refused at 80% of their limit. How could they be right?",
+          "stresses": ["accuracy", "observability"]
+        },
+        {
+          "id": "rl-d1-f2",
+          "text": "Product asks you to allow short bursts, but not long ones. Which number do you change?",
+          "stresses": ["token bucket", "tuning"]
+        }
+      ]
     },
     {
       "id": "rl-d2",
       "text": "Two servers check the same customer at the same moment, with one request left. How do you make sure only one gets through?",
       "stresses": ["atomicity", "race conditions"],
-      "followUps": [{ "id": "rl-d2-f1", "text": "The counter was increased, but the reply never reached the server. What do you do with that request?", "stresses": ["timeouts", "idempotency"] }]
+      "followUps": [
+        {
+          "id": "rl-d2-f1",
+          "text": "The counter was increased, but the reply never reached the server. What do you do with that request?",
+          "stresses": ["timeouts", "idempotency"]
+        },
+        {
+          "id": "rl-d2-f2",
+          "text": "The counters now live on several machines. Does your answer still hold?",
+          "stresses": ["sharding", "atomicity"]
+        }
+      ]
     },
     {
       "id": "rl-d3",
       "text": "The place where you keep the counters stops answering. Do you let requests through or refuse them?",
       "stresses": ["failure policy", "availability"],
-      "followUps": [{ "id": "rl-d3-f1", "text": "It comes back after ten minutes with every counter at zero. What happens in the next minute?", "stresses": ["recovery", "thundering herd"] }]
+      "followUps": [
+        {
+          "id": "rl-d3-f1",
+          "text": "It comes back after ten minutes with every counter at zero. What happens in the next minute?",
+          "stresses": ["recovery", "thundering herd"]
+        },
+        {
+          "id": "rl-d3-f2",
+          "text": "Half of your servers can reach the counters, and half can't. What do customers see?",
+          "stresses": ["partial failure", "consistency"]
+        }
+      ]
     },
     {
       "id": "rl-d4",
       "text": "One customer sends a quarter of all traffic. How do you keep the machine holding their counter alive?",
       "stresses": ["hot key", "sharding"],
-      "followUps": [{ "id": "rl-d4-f1", "text": "How far over the limit can that customer now go, and who agreed to that number?", "stresses": ["accuracy trade-off", "requirements"] }]
+      "followUps": [
+        {
+          "id": "rl-d4-f1",
+          "text": "How far over the limit can that customer now go, and who agreed to that number?",
+          "stresses": ["accuracy trade-off", "requirements"]
+        },
+        {
+          "id": "rl-d4-f2",
+          "text": "You split their counter into ten. How does any server know when the total is used up?",
+          "stresses": ["split counters", "aggregation"]
+        }
+      ]
+    },
+    {
+      "id": "rl-d5",
+      "text": "Customers want to see how much of their limit is left, on a dashboard and in every response. How exact can you be?",
+      "stresses": ["read path", "accuracy"],
+      "followUps": [
+        {
+          "id": "rl-d5-f1",
+          "text": "The dashboard says 200 requests left, and the next request is refused. How do you explain that?",
+          "stresses": ["staleness", "communication"]
+        },
+        {
+          "id": "rl-d5-f2",
+          "text": "Support wants to raise one customer's limit right now, during a call. How long until every server knows?",
+          "stresses": ["configuration", "propagation"]
+        }
+      ]
+    },
+    {
+      "id": "rl-d6",
+      "text": "Each customer has a limit per second, per day and per endpoint, all at once. How do you check them without tripling the cost?",
+      "stresses": ["multiple limits", "efficiency"],
+      "followUps": [
+        {
+          "id": "rl-d6-f1",
+          "text": "The daily check passes and the per-second check refuses. Did that request count towards the day?",
+          "stresses": ["atomicity", "semantics"]
+        },
+        {
+          "id": "rl-d6-f2",
+          "text": "When exactly does a day end, for a customer with offices in three countries?",
+          "stresses": ["time zones", "requirements"]
+        }
+      ]
     }
   ],
   "incidents": [
-    { "id": "rl-i1", "text": "A configuration change set every customer's limit to zero. It went live 90 seconds ago.", "stresses": ["safe rollout", "rollback"] },
-    { "id": "rl-i2", "text": "A popular client library retries at once when it's refused. Traffic has gone up five times and is still climbing.", "stresses": ["retry storm", "backoff"] },
-    { "id": "rl-i3", "text": "The limiter's own response time went from 2 ms to 400 ms, and the API behind it is slowing down with it.", "stresses": ["timeouts", "circuit breaking"] }
+    {
+      "id": "rl-i1",
+      "text": "A configuration change set every customer's limit to zero. It went live 90 seconds ago.",
+      "stresses": ["safe rollout", "rollback"]
+    },
+    {
+      "id": "rl-i2",
+      "text": "A popular client library retries at once when it's refused. Traffic has gone up five times and is still climbing.",
+      "stresses": ["retry storm", "backoff"]
+    },
+    {
+      "id": "rl-i3",
+      "text": "The limiter's own response time went from 2 ms to 400 ms, and the API behind it is slowing down with it.",
+      "stresses": ["timeouts", "circuit breaking"]
+    },
+    {
+      "id": "rl-i4",
+      "text": "A partner's integration has been refused since midnight. They say they've sent nothing since yesterday.",
+      "stresses": ["clock and window bugs", "diagnosis"]
+    },
+    {
+      "id": "rl-i5",
+      "text": "Someone is spreading requests over 40,000 free accounts to stay under every limit.",
+      "stresses": ["abuse", "identity"]
+    }
   ],
   "reference": {
     "mustCover": [

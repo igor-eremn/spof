@@ -1,0 +1,182 @@
+{
+  "id": "file-sync",
+  "title": "File sync",
+  "difficulty": "hard",
+  "prompt": "Design a service that keeps a folder the same on all of a person's devices. A file saved on one computer appears on the others, and it's still there if a laptop is lost. People also share folders with others and work on them together.",
+  "scale": [
+    "100 million people, with about 200 files changed per person each day",
+    "Files of up to 50 GB",
+    "A small change should reach other online devices within five seconds"
+  ],
+  "usesDataFlow": false,
+  "twists": [
+    {
+      "id": "fs-t1",
+      "text": "Files are encrypted on the device, and the service may never hold the keys.",
+      "stresses": ["client-side encryption", "deduplication"]
+    },
+    {
+      "id": "fs-t2",
+      "text": "Storage costs must halve, and nobody may notice.",
+      "stresses": ["deduplication", "cold storage"]
+    },
+    {
+      "id": "fs-t3",
+      "text": "Devices in one office must share files with each other when the internet is down.",
+      "stresses": ["local sync", "conflict handling"]
+    }
+  ],
+  "deepDives": [
+    {
+      "id": "fs-d1",
+      "text": "Someone changes one paragraph in a 2 GB file. What travels over the network?",
+      "stresses": ["chunking", "delta sync"],
+      "followUps": [
+        {
+          "id": "fs-d1-f1",
+          "text": "They insert one letter at the very beginning. Is your answer still good?",
+          "stresses": ["content-defined chunking"]
+        },
+        {
+          "id": "fs-d1-f2",
+          "text": "What does your chunk size cost you if you make it ten times smaller?",
+          "stresses": ["metadata growth", "trade-offs"]
+        }
+      ]
+    },
+    {
+      "id": "fs-d2",
+      "text": "Two people edit the same file while both are offline. What do they find when they reconnect?",
+      "stresses": ["conflicts", "versioning"],
+      "followUps": [
+        {
+          "id": "fs-d2-f1",
+          "text": "One of them deleted the folder it was in. And now?",
+          "stresses": ["tree conflicts", "user intent"]
+        },
+        {
+          "id": "fs-d2-f2",
+          "text": "Would you ever merge the two versions yourself?",
+          "stresses": ["automatic merging", "risk"]
+        }
+      ]
+    },
+    {
+      "id": "fs-d3",
+      "text": "How does a device find out that something has changed?",
+      "stresses": ["notification", "long polling"],
+      "followUps": [
+        {
+          "id": "fs-d3-f1",
+          "text": "It has been switched off for three months. How does it catch up?",
+          "stresses": ["change log", "checkpoints"]
+        },
+        {
+          "id": "fs-d3-f2",
+          "text": "100 million devices are waiting for news that rarely comes. What does that cost you?",
+          "stresses": ["idle connections", "estimation"]
+        }
+      ]
+    },
+    {
+      "id": "fs-d4",
+      "text": "Where do file contents live, and where do facts about files live? Why?",
+      "stresses": ["metadata and blob storage"],
+      "followUps": [
+        {
+          "id": "fs-d4-f1",
+          "text": "A device has uploaded all the chunks, and saving the facts fails. What's left behind?",
+          "stresses": ["ordering of writes", "garbage collection"]
+        },
+        {
+          "id": "fs-d4-f2",
+          "text": "You delete chunks that nobody uses. How do you know that nobody does?",
+          "stresses": ["reference counting", "safety"]
+        }
+      ]
+    },
+    {
+      "id": "fs-d5",
+      "text": "The same film is stored by 50,000 people. Do you keep 50,000 copies?",
+      "stresses": ["deduplication", "privacy"],
+      "followUps": [
+        {
+          "id": "fs-d5-f1",
+          "text": "Can one person use this to find out whether somebody else has a file?",
+          "stresses": ["side channels", "security"]
+        },
+        {
+          "id": "fs-d5-f2",
+          "text": "One of the 50,000 is told by a court to remove it. What happens to the others?",
+          "stresses": ["shared ownership", "legal"]
+        }
+      ]
+    },
+    {
+      "id": "fs-d6",
+      "text": "A team shares a folder with 2,000 members and 500,000 files. What breaks first?",
+      "stresses": ["permissions", "fan-out"],
+      "followUps": [
+        {
+          "id": "fs-d6-f1",
+          "text": "Someone is removed from the folder while their laptop is offline. What can they still open?",
+          "stresses": ["revocation", "limits of control"]
+        },
+        {
+          "id": "fs-d6-f2",
+          "text": "Renaming the top folder touches 500,000 paths. Does it have to?",
+          "stresses": ["data modelling", "identifiers"]
+        }
+      ]
+    }
+  ],
+  "incidents": [
+    {
+      "id": "fs-i1",
+      "text": "A release of the desktop app is deleting files on people's computers.",
+      "stresses": ["data loss", "stopping a rollout"]
+    },
+    {
+      "id": "fs-i2",
+      "text": "Ransomware has changed every file of a large customer, and your service has synced it all.",
+      "stresses": ["version history", "mass restore"]
+    },
+    {
+      "id": "fs-i3",
+      "text": "Two storage racks failed together, and some chunks now have only one copy.",
+      "stresses": ["durability", "prioritised repair"]
+    },
+    {
+      "id": "fs-i4",
+      "text": "Thousands of people have a second copy of every file, with a strange ending in the name.",
+      "stresses": ["conflict bug", "cleanup"]
+    },
+    {
+      "id": "fs-i5",
+      "text": "One customer's build tool changes 400,000 small files an hour, and everyone's sync is slow.",
+      "stresses": ["noisy neighbour", "fairness"]
+    }
+  ],
+  "reference": {
+    "mustCover": [
+      "Files split into chunks, with only changed chunks sent",
+      "Facts about files kept apart from their contents",
+      "A version for each file, and a rule for conflicts that never loses data",
+      "A way to tell devices about changes, and a log for catching up",
+      "Uploads and downloads that continue after a break",
+      "Older versions, so that mistakes can be undone"
+    ],
+    "strongSignals": [
+      "Chunks named by their contents, with the effect on privacy considered",
+      "Writing contents before facts, and cleaning up what's left over",
+      "Folders and files known by an id, so that a rename is one small change",
+      "A local database on the device that survives a crash"
+    ],
+    "commonMistakes": [
+      "Sending the whole file for each change",
+      "Letting the last save win without telling anyone",
+      "Trusting the device's clock to decide which version is newer",
+      "Forgetting deletes, so that old files come back"
+    ]
+  }
+}

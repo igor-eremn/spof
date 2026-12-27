@@ -1,0 +1,182 @@
+{
+  "id": "news-feed",
+  "title": "News feed",
+  "difficulty": "medium",
+  "prompt": "Design the home feed of a social network. People follow others, publish posts, and open the app to see recent posts from everyone they follow. New posts should show up quickly, and scrolling should never feel slow.",
+  "scale": [
+    "300 million people open the app every day",
+    "Most people follow a few hundred others, and some accounts have 50 million followers",
+    "A new post should be visible to followers within ten seconds"
+  ],
+  "usesDataFlow": false,
+  "twists": [
+    {
+      "id": "nf-t1",
+      "text": "Followers must see posts in exactly the order they were published, across all the accounts they follow.",
+      "stresses": ["ordering", "clocks"]
+    },
+    {
+      "id": "nf-t2",
+      "text": "Each post disappears for everyone 24 hours after it's published, and may never be shown after that.",
+      "stresses": ["expiry", "cache invalidation"]
+    },
+    {
+      "id": "nf-t3",
+      "text": "People can switch at any moment between newest first and most relevant first, and both must feel instant.",
+      "stresses": ["ranking", "precomputation"]
+    }
+  ],
+  "deepDives": [
+    {
+      "id": "nf-d1",
+      "text": "Do you build each person's feed when a post is published, or when they open the app?",
+      "stresses": ["fan-out on write", "fan-out on read"],
+      "followUps": [
+        {
+          "id": "nf-d1-f1",
+          "text": "An account with 50 million followers publishes ten times in a minute. What does your system do?",
+          "stresses": ["hot producers", "hybrid fan-out"]
+        },
+        {
+          "id": "nf-d1-f2",
+          "text": "Two thirds of accounts haven't opened the app in a month. What does your choice cost you for them?",
+          "stresses": ["wasted work", "cost"]
+        }
+      ]
+    },
+    {
+      "id": "nf-d2",
+      "text": "Someone scrolls for ten minutes while new posts keep arriving. How do they avoid seeing the same post twice or missing one?",
+      "stresses": ["pagination", "cursors"],
+      "followUps": [
+        {
+          "id": "nf-d2-f1",
+          "text": "They put the phone down and pick it up two hours later. Where does the next page start?",
+          "stresses": ["session state", "staleness"]
+        },
+        {
+          "id": "nf-d2-f2",
+          "text": "The post that your cursor points at has been deleted. What now?",
+          "stresses": ["edge cases", "stable cursors"]
+        }
+      ]
+    },
+    {
+      "id": "nf-d3",
+      "text": "A person deletes a post, or blocks someone. How does it leave every feed it has already reached?",
+      "stresses": ["invalidation", "privacy"],
+      "followUps": [
+        {
+          "id": "nf-d3-f1",
+          "text": "It's still visible to one follower an hour later. Where was it hiding?",
+          "stresses": ["cache layers", "debugging"]
+        },
+        {
+          "id": "nf-d3-f2",
+          "text": "Do you remove it from the stored feeds or filter when reading? Defend the slower choice.",
+          "stresses": ["trade-offs", "correctness"]
+        }
+      ]
+    },
+    {
+      "id": "nf-d4",
+      "text": "How do you store who follows whom, so that both directions are quick to read?",
+      "stresses": ["graph storage", "data modelling"],
+      "followUps": [
+        {
+          "id": "nf-d4-f1",
+          "text": "Someone follows 5,000 accounts in one afternoon. What happens to their feed?",
+          "stresses": ["backfill", "limits"]
+        },
+        {
+          "id": "nf-d4-f2",
+          "text": "The two directions disagree about one relationship. How did that happen, and which is right?",
+          "stresses": ["denormalisation", "repair"]
+        }
+      ]
+    },
+    {
+      "id": "nf-d5",
+      "text": "Like counts are shown under every post, and popular ones get thousands of likes a second. How?",
+      "stresses": ["counters", "write contention"],
+      "followUps": [
+        {
+          "id": "nf-d5-f1",
+          "text": "A person likes a post and the count goes down. How is that possible?",
+          "stresses": ["read your writes", "replication lag"]
+        },
+        {
+          "id": "nf-d5-f2",
+          "text": "How far off may the count be, and who decided?",
+          "stresses": ["approximation", "requirements"]
+        }
+      ]
+    },
+    {
+      "id": "nf-d6",
+      "text": "The team wants posts ranked by how interesting they are to each person. Where does that fit in your design?",
+      "stresses": ["ranking", "feature data"],
+      "followUps": [
+        {
+          "id": "nf-d6-f1",
+          "text": "Scoring takes 300 ms for one page. The budget is 200 ms in all. What gives?",
+          "stresses": ["latency budget", "candidate selection"]
+        },
+        {
+          "id": "nf-d6-f2",
+          "text": "The ranking service is down. What do people see?",
+          "stresses": ["fallback", "graceful degradation"]
+        }
+      ]
+    }
+  ],
+  "incidents": [
+    {
+      "id": "nf-i1",
+      "text": "A world cup final ends, and posting goes up 30 times within ten seconds.",
+      "stresses": ["traffic spike", "backpressure"]
+    },
+    {
+      "id": "nf-i2",
+      "text": "For the past hour, some people have been seeing posts from private accounts they don't follow.",
+      "stresses": ["privacy breach", "containment"]
+    },
+    {
+      "id": "nf-i3",
+      "text": "The machines holding stored feeds were restarted, and all of them came back empty.",
+      "stresses": ["cold cache", "rebuild"]
+    },
+    {
+      "id": "nf-i4",
+      "text": "One post makes the app crash for everyone who scrolls past it.",
+      "stresses": ["bad content", "kill switch"]
+    },
+    {
+      "id": "nf-i5",
+      "text": "New posts have been taking 20 minutes to appear since the last release, and nothing is failing.",
+      "stresses": ["queue lag", "observability"]
+    }
+  ],
+  "reference": {
+    "mustCover": [
+      "A clear choice between building feeds on write, on read or a mix, with the reason",
+      "Special handling of accounts with very many followers",
+      "Separate storage for posts and for feeds, with feeds holding ids rather than full posts",
+      "Paging with a cursor instead of an offset",
+      "How follow relationships are stored and read",
+      "A cache for recent feeds, with a limit on its size"
+    ],
+    "strongSignals": [
+      "An estimate of writes caused by one post, used to choose the approach",
+      "Skipping stored feeds for people who are rarely active, and building them on return",
+      "Checking deletion and privacy when reading, even if feeds are also cleaned up",
+      "A plan for rebuilding feeds after losing the cache"
+    ],
+    "commonMistakes": [
+      "Copying the whole post into every follower's feed",
+      "One approach for every account, whatever its size",
+      "Paging by offset while new posts arrive",
+      "Treating like counts as something that must be exact"
+    ]
+  }
+}
