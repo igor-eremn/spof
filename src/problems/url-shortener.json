@@ -1,0 +1,63 @@
+{
+  "id": "url-shortener",
+  "title": "URL shortener",
+  "difficulty": "easy",
+  "prompt": "Design a service that turns long links into short ones and sends visitors to the original address. People paste a long link and get back a short one they can share anywhere. Opening the short link should feel instant.",
+  "scale": [
+    "100 million new links a month",
+    "100 redirects for every link created",
+    "Links are kept for at least five years"
+  ],
+  "usesDataFlow": false,
+  "twists": [
+    { "id": "url-t1", "text": "Every link expires 24 hours after it's created, and an expired code can be used again.", "stresses": ["expiry", "cache invalidation"] },
+    { "id": "url-t2", "text": "Each link can be opened only once. The second visitor must see an error.", "stresses": ["consistency", "concurrency"] },
+    { "id": "url-t3", "text": "The owner can change where a link points at any time, and the change must reach everyone within five seconds.", "stresses": ["cache invalidation", "browser caching"] }
+  ],
+  "deepDives": [
+    {
+      "id": "url-d1",
+      "text": "How do you guarantee that two links never get the same code?",
+      "stresses": ["unique ids", "coordination"],
+      "followUps": [{ "id": "url-d1-f1", "text": "The machine handing out codes dies. What happens to the next request?", "stresses": ["failover", "single point of failure"] }]
+    },
+    {
+      "id": "url-d2",
+      "text": "How do you keep redirects fast with far more reads than writes?",
+      "stresses": ["caching", "read scaling"],
+      "followUps": [{ "id": "url-d2-f1", "text": "A link was just disabled for phishing. How soon does every visitor stop being redirected?", "stresses": ["cache invalidation", "browser caching"] }]
+    },
+    {
+      "id": "url-d3",
+      "text": "The product team wants click counts for the last hour. How, without slowing redirects?",
+      "stresses": ["async processing", "stream aggregation"],
+      "followUps": [{ "id": "url-d3-f1", "text": "The counts are 3% too high. Where would you look first?", "stresses": ["duplicates", "idempotency"] }]
+    }
+  ],
+  "incidents": [
+    { "id": "url-i1", "text": "One link is shown on live TV and gets 200,000 visits a second.", "stresses": ["hot key", "caching"] },
+    { "id": "url-i2", "text": "Someone creates ten million spam links overnight.", "stresses": ["abuse", "rate limiting"] },
+    { "id": "url-i3", "text": "A release sent visitors to the wrong pages for six minutes, and browsers cached those redirects.", "stresses": ["browser caching", "rollback"] }
+  ],
+  "reference": {
+    "mustCover": [
+      "A way to create codes that can't collide, such as a counter in base 62 or a checked random code",
+      "Code length worked out from the number of links to be stored",
+      "Create and redirect endpoints, with a reason for choosing a 301 or a 302 redirect",
+      "A store that looks links up by code, with a cache in front for reads",
+      "What a visitor gets for an unknown or disabled code"
+    ],
+    "strongSignals": [
+      "Handing out ranges of codes so that one counter isn't asked for every link",
+      "Seeing that a permanent redirect hides later clicks and can't be taken back",
+      "Counting clicks outside the redirect path, with a plan for duplicates",
+      "Storage and traffic estimates that change a decision"
+    ],
+    "commonMistakes": [
+      "Cutting a hash short without checking for collisions",
+      "Writing a click to the main database on every redirect",
+      "Adding shards before showing that one database isn't enough",
+      "Forgetting that the cache still serves a disabled link"
+    ]
+  }
+}

@@ -1,0 +1,46 @@
+.report { background: #fff; color: #111; color-scheme: light; min-height: 100vh; padding-bottom: 3rem; line-height: 1.45; }
+.report .toolbar {
+  position: sticky; top: 0; z-index: 1; display: flex; gap: 1rem; align-items: center;
+  padding: 0.7rem 1.5rem; background: #0c0e10; color: #ece9e2;
+}
+.report .page, .report .reference { max-width: 48rem; margin: 2rem auto; padding: 0 1.5rem 2rem; border-bottom: 1px solid #ccc; }
+.report .page.landscape { max-width: 72rem; }
+.report .kicker { font-family: var(--mono); margin: 0; color: #555; }
+.report h1 { font-size: 2rem; margin-bottom: 1rem; }
+.report h3, .report h4 { margin-top: 1.4rem; }
+.report h5 { margin: 0.8rem 0 0.1rem; font-size: 0.85rem; color: #555; }
+.report dl div { display: grid; grid-template-columns: 7rem 1fr; padding: 0.25rem 0; border-top: 1px solid #ddd; }
+.report dt { color: #555; }
+.report dd { margin: 0; }
+.report .answer p { margin: 0; white-space: pre-wrap; overflow-wrap: anywhere; }
+.report .answer .empty, .report .empty { font-style: italic; color: #555; }
+.report .asked { font-weight: 600; }
+.report .drawing svg { display: block; width: 100%; height: auto; max-height: 165mm; }
+
+.timeline { margin-top: 1.5rem; }
+.timeline table { width: 100%; border-collapse: collapse; font-size: 0.85rem; }
+.timeline th, .timeline td { text-align: left; font-weight: 400; padding: 0.25rem 0.6rem 0.25rem 0; border-top: 1px solid #ddd; }
+.timeline thead th { color: #555; border: 0; }
+.timeline .bars { width: 40%; position: relative; }
+.timeline .bars i { display: block; height: 7px; }
+.timeline .planned { border: 1px solid #111; }
+.timeline .actual { background: #111; margin-top: 2px; }
+.timeline .strip { position: relative; height: 14px; background: #ddd; margin: 1.8rem 0 0.8rem; }
+.timeline .strip i { position: absolute; top: 0; bottom: 0; }
+.timeline .away { background: repeating-linear-gradient(45deg, #111 0 1px, #fff 1px 4px); min-width: 2px; }
+.timeline .mark { border-left: 2px solid #111; }
+.timeline .mark b { position: absolute; bottom: 100%; left: -2px; font: 0.7rem system-ui, sans-serif; white-space: nowrap; }
+
+.timeline .mark.late b { left: auto; right: 0; }
+
+@page { size: A4 portrait; margin: 14mm; }
+@page board { size: A4 landscape; margin: 10mm; }
+@media print {
+  body, .report { background: #fff; }
+  .report { font-size: 11pt; padding: 0; print-color-adjust: exact; -webkit-print-color-adjust: exact; }
+  .report .toolbar, .report .reference, .warning { display: none; }
+  .report .page { max-width: none; margin: 0; padding: 0; border: 0; break-after: page; }
+  .report .page:last-of-type { break-after: auto; }
+  .report .page.landscape { page: board; max-width: none; }
+  .report h2, .report h3, .report h4, .report h5, .report .asked { break-after: avoid; }
+}

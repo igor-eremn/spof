@@ -1,0 +1,70 @@
+{
+  "id": "rate-limiter",
+  "title": "Rate limiter",
+  "difficulty": "medium",
+  "prompt": "Design a rate limiter for a public API. Each customer may make a set number of requests in a given time, and anything beyond that is refused with a clear answer. The API runs on many servers in one region, and the limit applies to a customer's total across all of them.",
+  "scale": [
+    "1 million requests a second at peak",
+    "10 million customers, with different limits per plan",
+    "The check may add at most 10 ms to a request"
+  ],
+  "usesDataFlow": false,
+  "twists": [
+    { "id": "rl-t1", "text": "The API now runs in four regions, and one customer's limit covers all of them together.", "stresses": ["global state", "latency"] },
+    { "id": "rl-t2", "text": "Requests over the limit must wait their turn and be answered later instead of being refused.", "stresses": ["queueing", "fairness"] },
+    { "id": "rl-t3", "text": "Requests have different costs, and the cost is known only after the request finishes.", "stresses": ["reservation", "correction"] }
+  ],
+  "deepDives": [
+    {
+      "id": "rl-d1",
+      "text": "Which counting method do you use, and what happens to a customer who sends a burst right at the edge of a time window?",
+      "stresses": ["algorithms", "accuracy"],
+      "followUps": [{ "id": "rl-d1-f1", "text": "Your largest customer says they were refused at 80% of their limit. How could they be right?", "stresses": ["accuracy", "observability"] }]
+    },
+    {
+      "id": "rl-d2",
+      "text": "Two servers check the same customer at the same moment, with one request left. How do you make sure only one gets through?",
+      "stresses": ["atomicity", "race conditions"],
+      "followUps": [{ "id": "rl-d2-f1", "text": "The counter was increased, but the reply never reached the server. What do you do with that request?", "stresses": ["timeouts", "idempotency"] }]
+    },
+    {
+      "id": "rl-d3",
+      "text": "The place where you keep the counters stops answering. Do you let requests through or refuse them?",
+      "stresses": ["failure policy", "availability"],
+      "followUps": [{ "id": "rl-d3-f1", "text": "It comes back after ten minutes with every counter at zero. What happens in the next minute?", "stresses": ["recovery", "thundering herd"] }]
+    },
+    {
+      "id": "rl-d4",
+      "text": "One customer sends a quarter of all traffic. How do you keep the machine holding their counter alive?",
+      "stresses": ["hot key", "sharding"],
+      "followUps": [{ "id": "rl-d4-f1", "text": "How far over the limit can that customer now go, and who agreed to that number?", "stresses": ["accuracy trade-off", "requirements"] }]
+    }
+  ],
+  "incidents": [
+    { "id": "rl-i1", "text": "A configuration change set every customer's limit to zero. It went live 90 seconds ago.", "stresses": ["safe rollout", "rollback"] },
+    { "id": "rl-i2", "text": "A popular client library retries at once when it's refused. Traffic has gone up five times and is still climbing.", "stresses": ["retry storm", "backoff"] },
+    { "id": "rl-i3", "text": "The limiter's own response time went from 2 ms to 400 ms, and the API behind it is slowing down with it.", "stresses": ["timeouts", "circuit breaking"] }
+  ],
+  "reference": {
+    "mustCover": [
+      "How a customer is identified, and where their limit is stored",
+      "A named counting method, with its accuracy and memory cost",
+      "Counters shared by all servers, updated in one atomic step",
+      "Where the check sits in the path of a request",
+      "The refusal: status 429 and when to try again",
+      "What happens when the counter store is down"
+    ],
+    "strongSignals": [
+      "Choosing between letting requests through and refusing them based on what the API protects",
+      "Local counters or batches to cut calls to the shared store, with the error stated as a number",
+      "A plan for one customer whose traffic outgrows a single machine",
+      "Rolling out limit changes gradually, with a mode that only logs"
+    ],
+    "commonMistakes": [
+      "Reading the counter and then writing it in two steps",
+      "Counters that never expire",
+      "Making the limiter a component that takes the API down with it",
+      "Using only the IP address to identify a customer"
+    ]
+  }
+}

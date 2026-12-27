@@ -1,0 +1,70 @@
+{
+  "id": "notification-system",
+  "title": "Notification system",
+  "difficulty": "medium",
+  "prompt": "Design a system that sends notifications to users by push, email and SMS. Other teams in the company call it when something happens, such as a delivery arriving or a password being changed. Users choose which notifications they want and how they receive them.",
+  "scale": [
+    "50 million notifications a day, with peaks of ten times the average",
+    "Security messages must be sent within five seconds",
+    "Delivery goes through outside providers, each with its own rate limit"
+  ],
+  "usesDataFlow": true,
+  "twists": [
+    { "id": "ns-t1", "text": "Users have quiet hours in their own time zone. Nothing but security messages may arrive during them.", "stresses": ["scheduling", "time zones"] },
+    { "id": "ns-t2", "text": "If a push isn't opened within ten minutes, the same message goes out by SMS instead.", "stresses": ["delayed work", "state tracking"] },
+    { "id": "ns-t3", "text": "Similar notifications to one user within an hour must be merged into one.", "stresses": ["aggregation", "ordering"] }
+  ],
+  "deepDives": [
+    {
+      "id": "ns-d1",
+      "text": "A worker crashes after calling the SMS provider and before recording that it did. How do you avoid sending the message twice?",
+      "stresses": ["idempotency", "delivery guarantees"],
+      "followUps": [{ "id": "ns-d1-f1", "text": "This provider has no way to recognise a repeated request. Which mistake do you prefer, twice or never, and for which messages?", "stresses": ["trade-offs", "at least once"] }]
+    },
+    {
+      "id": "ns-d2",
+      "text": "Marketing sends a campaign to 20 million users. How do password alerts still go out within five seconds?",
+      "stresses": ["priority", "isolation"],
+      "followUps": [{ "id": "ns-d2-f1", "text": "Both go through the same email provider, and the campaign has used up its rate limit. What now?", "stresses": ["shared limits", "reserved capacity"] }]
+    },
+    {
+      "id": "ns-d3",
+      "text": "The email provider starts failing half of all requests. What does your system do over the next hour?",
+      "stresses": ["retries", "backoff"],
+      "followUps": [{ "id": "ns-d3-f1", "text": "It recovers with six hours of messages waiting. Do you send them all?", "stresses": ["backlog", "expiry"] }]
+    },
+    {
+      "id": "ns-d4",
+      "text": "A user turns off a type of notification while thousands are already queued. When does it take effect?",
+      "stresses": ["preferences", "staleness"],
+      "followUps": [{ "id": "ns-d4-f1", "text": "The preferences service is down. Do you send or hold?", "stresses": ["failure policy", "consent"] }]
+    }
+  ],
+  "incidents": [
+    { "id": "ns-i1", "text": "A calling team's bug has sent the same push to 2 million users four times, and it's still going.", "stresses": ["kill switch", "deduplication"] },
+    { "id": "ns-i2", "text": "Password reset emails have been landing in spam since this morning. Every dashboard is green.", "stresses": ["observability", "sender reputation"] },
+    { "id": "ns-i3", "text": "The queue is growing by a million messages a minute, and the workers say they're healthy.", "stresses": ["backpressure", "diagnosis"] }
+  ],
+  "reference": {
+    "mustCover": [
+      "One entry point for calling teams, which accepts work quickly and queues it",
+      "User preferences checked before sending",
+      "Separate workers or queues per channel, so one slow provider doesn't hold up the rest",
+      "Retries with growing waits, and a place for messages that keep failing",
+      "A way to recognise a repeated request",
+      "A record of each notification's status"
+    ],
+    "strongSignals": [
+      "Urgent messages kept apart from bulk, including at the provider's rate limit",
+      "Messages with an expiry time, so old ones are dropped after an outage",
+      "Honest about duplicates: exactly once can't be promised through an outside provider",
+      "Measuring delivery and opens, not only that a request was accepted"
+    ],
+    "commonMistakes": [
+      "Calling providers directly while the calling team waits",
+      "One shared queue for everything",
+      "Retrying at once and without a limit",
+      "Checking preferences only when the message is queued"
+    ]
+  }
+}

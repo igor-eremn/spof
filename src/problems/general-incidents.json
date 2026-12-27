@@ -1,0 +1,5 @@
+[
+  { "id": "gen-i1", "text": "Your main database is read-only for the next 20 minutes. What still works?", "stresses": ["graceful degradation"] },
+  { "id": "gen-i2", "text": "The monthly bill tripled and traffic didn't. What do you check?", "stresses": ["cost", "diagnosis"] },
+  { "id": "gen-i3", "text": "Remove one component from your design. Which one, and what do you lose?", "stresses": ["simplicity", "trade-offs"] }
+]
