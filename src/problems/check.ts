@@ -26,11 +26,11 @@ export function checkProblem(p: unknown): string[] {
     ...(isTextList(p.scale, 0) ? [] : ["scale"]),
     ...(typeof p.usesDataFlow === "boolean" ? [] : ["usesDataFlow"]),
     ...checkQuestions(p.twists, "twists", 3),
-    ...checkQuestions(p.deepDives, "deepDives", 3),
+    ...checkQuestions(p.deepDives, "deepDives", 6),
     ...(Array.isArray(p.deepDives) ? p.deepDives : []).flatMap((d: unknown, i) =>
-      checkQuestions(isObject(d) ? d.followUps : undefined, `deepDives[${i}].followUps`, 1),
+      checkQuestions(isObject(d) ? d.followUps : undefined, `deepDives[${i}].followUps`, 2),
     ),
-    ...checkQuestions(p.incidents, "incidents", 3),
+    ...checkQuestions(p.incidents, "incidents", 5),
     ...["mustCover", "strongSignals", "commonMistakes"]
       .filter((key) => !isTextList(reference[key], 1))
       .map((key) => `reference.${key}`),

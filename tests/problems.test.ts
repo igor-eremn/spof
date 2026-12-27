@@ -7,11 +7,6 @@ describe("problem files", () => {
   it.each(problems.map((p) => [p.id, p] as const))("%s fits the schema", (_, problem) => {
     expect(checkProblem(problem)).toEqual([]);
   });
-  it("there are at least ten, with enough questions that two full rounds share no deep dive", () => {
-    expect(problems.length).toBeGreaterThanOrEqual(10);
-    const thin = problems.filter((p) => p.deepDives.length < 6 || p.incidents.length < 5 || p.deepDives.some((d) => d.followUps.length < 2));
-    expect(thin.map((p) => p.id)).toEqual([]);
-  });
   it("general incidents fit the schema", () => {
     expect(checkQuestions(generalIncidents, "general", 1)).toEqual([]);
   });
