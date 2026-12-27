@@ -1,9 +1,7 @@
 name: Deploy the live demo
 
-on:
-  push:
-    branches: [main]
-  workflow_dispatch:
+# Started by hand, so that a push never publishes anything.
+on: workflow_dispatch
 
 permissions:
   contents: read
