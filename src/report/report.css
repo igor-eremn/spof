@@ -3,6 +3,9 @@
   position: sticky; top: 0; z-index: 1; display: flex; gap: 1rem; align-items: center;
   padding: 0.7rem 1.5rem; background: #0c0e10; color: #ece9e2;
 }
+.report .copy-prompt { margin-left: auto; display: flex; flex-wrap: wrap; gap: 0.7rem; align-items: center; }
+.report select { font: inherit; color: inherit; background: var(--raised); border: 1px solid var(--line); border-radius: 6px; padding: 0.4rem; }
+.report .board-text { list-style: none; padding: 0; font-family: var(--mono); font-size: 0.85rem; }
 .report .page, .report .reference { max-width: 48rem; margin: 2rem auto; padding: 0 1.5rem 2rem; border-bottom: 1px solid #ccc; }
 .report .page.landscape { max-width: 72rem; }
 .report .kicker { font-family: var(--mono); margin: 0; color: #555; }

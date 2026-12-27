@@ -44,6 +44,11 @@ legend { color: var(--quiet); margin-bottom: 0.4rem; }
 .choice em { display: block; font-style: normal; color: var(--quiet); }
 .choice input { accent-color: var(--text); }
 
+.past ul { list-style: none; padding: 0; }
+.past a { display: flex; gap: 1rem; padding: 0.5rem 0; border-top: 1px solid var(--line); text-decoration: none; }
+.past a:hover span { text-decoration: underline; }
+.past span { flex: 1; }
+
 .clock { font-family: var(--mono); white-space: nowrap; }
 .clock small { display: block; font-family: system-ui, sans-serif; }
 .clock.large .digits { font-size: 2rem; line-height: 1.1; }

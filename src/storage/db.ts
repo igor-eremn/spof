@@ -37,6 +37,12 @@ export async function getUnfinished(): Promise<Session | undefined> {
     .sort((a, b) => b.startedAt - a.startedAt)[0];
 }
 
+/** Submitted sessions, newest first. */
+export const getFinished = async (): Promise<Session[]> =>
+  (await allSessions())
+    .filter((s) => has(s, "submit") && findProblem(s.problemId))
+    .sort((a, b) => b.startedAt - a.startedAt);
+
 /** Questions this browser has shown for a problem. Sealed ones that were never reached don't count. */
 export async function usedQuestionIds(problemId: string): Promise<Set<string>> {
   return new Set(

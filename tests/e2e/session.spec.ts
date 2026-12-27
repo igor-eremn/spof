@@ -161,6 +161,15 @@ test("a full round survives reloads at every stage and ends in a PDF", async ({ 
   const ids = await page.locator(".drawing [id]").evaluateAll((nodes) => nodes.map((n) => n.id));
   expect(new Set(ids).size).toBe(ids.length);
 
+  await expect(page.locator(".board-text").first()).toContainText("Components: unnamed rectangle");
+  await page.context().grantPermissions(["clipboard-read", "clipboard-write"]);
+  await page.getByLabel("Target level").selectOption("Senior");
+  await page.getByRole("button", { name: "Copy review prompt" }).click();
+  await expect(page.getByText("Copied.")).toBeVisible();
+  const copied = await page.evaluate(() => navigator.clipboard.readText());
+  expect(copied).toContain("Target level: Senior.");
+  expect(copied).toContain(url.reference.mustCover[0]);
+
   const pdf = await page.pdf({ preferCSSPageSize: true, path: process.env.PDF_OUT });
   const pages = [...pdf.toString("latin1").matchAll(/MediaBox \[0 0 ([\d.]+) ([\d.]+)\]/g)].map((m) => Number(m[1]) > Number(m[2]));
   expect(pages.filter(Boolean)).toHaveLength(2);
@@ -169,6 +178,9 @@ test("a full round survives reloads at every stage and ends in a PDF", async ({ 
 
   await saved(page);
   await page.reload();
+  await expect(page.getByRole("heading", { name: "Final check" })).toBeVisible();
+  await page.goto("#/");
+  await page.getByRole("region", { name: "Past sessions" }).getByRole("link", { name: "URL shortener" }).click();
   await expect(page.getByRole("heading", { name: "Final check" })).toBeVisible();
   expect(foreign).toEqual([]);
 });

@@ -7,6 +7,8 @@ import {
 } from "../session/sections";
 import type { DrawnSection, Problem, SectionId, Session } from "../session/types";
 import { boardSvg } from "./boardSvg";
+import { boardText } from "./boardText";
+import { reviewPrompt, TARGET_LEVELS, type TargetLevel } from "./reviewPrompt";
 import "./report.css";
 
 const minutes = (ms: number) => `${(ms / MINUTE).toFixed(1)} min`;
@@ -45,6 +47,7 @@ export function Report({ session, problem }: { session: Session; problem: Proble
         <span>
           {failed ? "A board couldn't be drawn, so the PDF would be incomplete. Reload to try again." : "In the print window, choose “Save as PDF”."}
         </span>
+        <CopyPrompt session={session} problem={problem} />
       </div>
 
       <section className="page">
@@ -122,6 +125,13 @@ export function Report({ session, problem }: { session: Session; problem: Proble
         </>
       )}
 
+      <section className="page">
+        <h2>Boards as text</h2>
+        <p>The same boards in words, for a reader that can't follow the arrows.</p>
+        <BoardText title="Main board" elements={session.mainBoard} />
+        {wasLocked && <BoardText title="Deep dive board" elements={session.deepDiveBoard} />}
+      </section>
+
       <section className="reference">
         <h2>Reference points</h2>
         <p>For your own review. These aren't in the PDF.</p>
@@ -132,6 +142,46 @@ export function Report({ session, problem }: { session: Session; problem: Proble
     </div>
   );
 }
+
+/** Copies the prompt for an AI reviewer. If the browser refuses, shows it to copy by hand. */
+function CopyPrompt({ session, problem }: { session: Session; problem: Problem }) {
+  const [level, setLevel] = useState<TargetLevel>("Mid-level");
+  const [result, setResult] = useState<"copied" | "refused" | null>(null);
+  const prompt = reviewPrompt(session, problem, level);
+  return (
+    <div className="copy-prompt">
+      <label>
+        Target level{" "}
+        <select
+          value={level}
+          onChange={(e) => {
+            setLevel(e.target.value as TargetLevel);
+            setResult(null);
+          }}
+        >
+          {TARGET_LEVELS.map((l) => <option key={l}>{l}</option>)}
+        </select>
+      </label>
+      <button onClick={() => navigator.clipboard.writeText(prompt).then(() => setResult("copied"), () => setResult("refused"))}>
+        Copy review prompt
+      </button>
+      <span role="status">{result === "copied" && "Copied. Paste it with the PDF."}</span>
+      {result === "refused" && (
+        <label>
+          The browser didn't allow copying. Copy it from here:
+          <textarea readOnly value={prompt} rows={6} onFocus={(e) => e.target.select()} />
+        </label>
+      )}
+    </div>
+  );
+}
+
+const BoardText = ({ title, elements }: { title: string; elements: readonly unknown[] }) => (
+  <>
+    <h3>{title}</h3>
+    <ul className="board-text">{boardText(elements).map((line, i) => <li key={i}>{line}</li>)}</ul>
+  </>
+);
 
 const Fact = ({ name, children }: { name: string; children: ReactNode }) => (
   <div>

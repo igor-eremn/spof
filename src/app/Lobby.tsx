@@ -1,9 +1,10 @@
 import { useEffect, useState } from "react";
 import { findProblem, generalIncidents, problems } from "../problems";
 import { startSession, submit } from "../session/actions";
+import { totalSpent } from "../session/clock";
 import { LEVEL_NAMES, MINUTE, MODE_NAMES, totalBudgetMs } from "../session/sections";
 import type { Level, Mode, Session, Variant } from "../session/types";
-import { getSession, getUnfinished, lockName, putSession, usedQuestionIds } from "../storage/db";
+import { getFinished, getSession, getUnfinished, lockName, putSession, usedQuestionIds } from "../storage/db";
 
 const MODE_NOTES: Record<Mode, string> = {
   blank: "Requirements to high-level design. For a problem you haven't studied yet.",
@@ -34,6 +35,7 @@ export function Lobby() {
   const [variant, setVariant] = useState<Variant>("classic");
   const [level, setLevel] = useState<Level>("labelled");
   const [unfinished, setUnfinished] = useState<Session | null | undefined>();
+  const [finished, setFinished] = useState<Session[]>([]);
   const [error, setError] = useState("");
 
   const run = (work: () => Promise<void>, message: string) => {
@@ -43,7 +45,10 @@ export function Lobby() {
 
   useEffect(() => {
     run(
-      async () => setUnfinished((await getUnfinished()) ?? null),
+      async () => {
+        setUnfinished((await getUnfinished()) ?? null);
+        setFinished(await getFinished());
+      },
       "This browser isn't letting SPOF save sessions, so a session can't start. Private windows and blocked site data can cause this.",
     );
   }, []);
@@ -136,6 +141,24 @@ export function Lobby() {
           <button className="primary">Start the clock</button>
           <p className="quiet">There's no pause button. Your work stays in this browser.</p>
         </form>
+      )}
+
+      {finished.length > 0 && (
+        <section className="past" aria-label="Past sessions">
+          <h2>Past sessions</h2>
+          <ul>
+            {finished.map((s) => (
+              <li key={s.id}>
+                <a href={`#/session/${s.id}`}>
+                  <span>{findProblem(s.problemId)!.title}{s.twistId && ", twisted"}</span>
+                  <small>{MODE_NAMES[s.mode]}</small>
+                  <small>{new Date(s.startedAt).toLocaleDateString()}</small>
+                  <small>{Math.round(totalSpent(s, 0) / MINUTE)} min</small>
+                </a>
+              </li>
+            ))}
+          </ul>
+        </section>
       )}
     </main>
   );
