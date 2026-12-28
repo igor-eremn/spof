@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { flushSync } from "react-dom";
 import { Board } from "../board/Board";
 import { deepDiveCopy, zonesOf, type BoardElement } from "../board/zones";
 import { findProblem, findQuestion } from "../problems";
@@ -176,7 +177,13 @@ function Room({ session, problem, now, update }: { session: Session; problem: Pr
                       <Fields fields={[{ key: followUpKey(d.id), label: "Short answer" }]} {...fieldProps} />
                     </>
                   ) : (
-                    <button onClick={() => update((s, now) => openFollowUp(s, d.id, now))}>
+                    <button
+                      onClick={(e) => {
+                        const article = e.currentTarget.closest("article");
+                        flushSync(() => update((s, now) => openFollowUp(s, d.id, now)));
+                        article?.querySelector<HTMLElement>("textarea:not(:read-only)")?.focus();
+                      }}
+                    >
                       Freeze this answer and open the follow-up
                     </button>
                   )}

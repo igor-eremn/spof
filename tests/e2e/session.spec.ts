@@ -118,6 +118,7 @@ test("a full round survives reloads at every stage and ends in a PDF", async ({ 
   await page.getByRole("button", { name: "Freeze this answer" }).first().click();
   await expectOnlyShown(page, [...dives, picked.deepDives[0]!.followUpId]);
   await expect(page.getByLabel("Choice").first()).not.toBeEditable();
+  await expect(page.getByLabel("Short answer")).toBeFocused();
   await page.getByLabel("Short answer").fill("Ranges");
 
   // Reload after the lock.
@@ -524,4 +525,14 @@ test("text typed key by key reaches the saved board, the deep dive board and the
   const { mainBoard, deepDiveBoard } = await stored(page);
   const typed = (board: readonly unknown[]) => (board as { id: string; text?: string }[]).find((e) => e.id === "zone-text-design")?.text;
   expect([typed(mainBoard), typed(deepDiveBoard)]).toEqual(["Visitor asks the gateway", "Visitor asks the gateway"]);
+});
+
+test("a laptop window keeps the next step in view and the board readable", async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 780 });
+  await start(page, "Full round");
+  await expect(page.getByRole("button", { name: "Next: 2 Core entities" })).toBeInViewport({ ratio: 1 });
+  await nav(page, "5 High-level design");
+  await page.clock.runFor(1000);
+  await expect(page.getByRole("button", { name: "Lock the design" })).toBeInViewport({ ratio: 1 });
+  expect(parseInt(await page.locator(".board .reset-zoom-button").innerText())).toBeGreaterThanOrEqual(60);
 });
