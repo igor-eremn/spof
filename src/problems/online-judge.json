@@ -1,0 +1,182 @@
+{
+  "id": "online-judge",
+  "title": "Online judge for coding contests",
+  "difficulty": "medium",
+  "prompt": "Design a website for programming contests. People read a task, send in their code, and learn within seconds whether it's correct and fast enough. While a contest is on, everyone follows a live ranking.",
+  "scale": [
+    "100,000 people in the largest contest, which lasts 90 minutes",
+    "Up to 1,000 submissions a second in the final minutes",
+    "Each submission runs against up to 100 tests, with a limit of 2 seconds for each",
+    "30 programming languages"
+  ],
+  "usesDataFlow": false,
+  "twists": [
+    {
+      "id": "oj-t1",
+      "text": "Tasks no longer have a correct answer, only a better or worse score, and each submission runs for ten minutes.",
+      "stresses": ["long jobs", "capacity"]
+    },
+    {
+      "id": "oj-t2",
+      "text": "Submissions now play against each other, and the ranking comes from the matches.",
+      "stresses": ["pairing", "ranking"]
+    },
+    {
+      "id": "oj-t3",
+      "text": "Schools use it for exams, so a result must be repeatable and explainable a year later.",
+      "stresses": ["repeatability", "audit"]
+    }
+  ],
+  "deepDives": [
+    {
+      "id": "oj-d1",
+      "text": "You run code that strangers wrote. How do you keep it from doing harm?",
+      "stresses": ["sandboxing", "security"],
+      "followUps": [
+        {
+          "id": "oj-d1-f1",
+          "text": "A program starts ten thousand copies of itself. What stops it?",
+          "stresses": ["resource limits", "isolation"]
+        },
+        {
+          "id": "oj-d1-f2",
+          "text": "Could a program read the hidden tests and pass them on to a friend?",
+          "stresses": ["data exposure", "network control"]
+        }
+      ]
+    },
+    {
+      "id": "oj-d2",
+      "text": "What happens between pressing \"Submit\" and seeing the result?",
+      "stresses": ["asynchronous work", "status"],
+      "followUps": [
+        {
+          "id": "oj-d2-f1",
+          "text": "How does the browser find out that the result is there?",
+          "stresses": ["polling", "push"]
+        },
+        {
+          "id": "oj-d2-f2",
+          "text": "The machine that runs the code dies at test 60 of 100. What does the person see?",
+          "stresses": ["retries", "failure handling"]
+        }
+      ]
+    },
+    {
+      "id": "oj-d3",
+      "text": "In the last five minutes, everyone submits at once. How do you keep the wait short?",
+      "stresses": ["queueing", "capacity"],
+      "followUps": [
+        {
+          "id": "oj-d3-f1",
+          "text": "New machines need three minutes to start. Is that soon enough?",
+          "stresses": ["planning", "prepared machines"]
+        },
+        {
+          "id": "oj-d3-f2",
+          "text": "One person submits 50 times in a minute. Do the others wait longer because of it?",
+          "stresses": ["fairness", "rate limiting"]
+        }
+      ]
+    },
+    {
+      "id": "oj-d4",
+      "text": "The limit is 2 seconds. The same code takes 1.9 in one run and 2.1 in the next. What's fair?",
+      "stresses": ["measurement", "noise"],
+      "followUps": [
+        {
+          "id": "oj-d4-f1",
+          "text": "One language is ten times slower than another. What limit do you set?",
+          "stresses": ["fairness", "calibration"]
+        },
+        {
+          "id": "oj-d4-f2",
+          "text": "In the middle of a contest you add machines that are 30% faster. What does that change?",
+          "stresses": ["hardware differences", "consistency"]
+        }
+      ]
+    },
+    {
+      "id": "oj-d5",
+      "text": "How does the live ranking work for 100,000 people?",
+      "stresses": ["leaderboard", "data structures"],
+      "followUps": [
+        {
+          "id": "oj-d5-f1",
+          "text": "Someone wants to see their own place, somewhere around 45,000. How quick is that?",
+          "stresses": ["rank lookup", "pagination"]
+        },
+        {
+          "id": "oj-d5-f2",
+          "text": "Ties are decided by time. Which moment counts, and what if results come in out of order?",
+          "stresses": ["ordering", "timestamps"]
+        }
+      ]
+    },
+    {
+      "id": "oj-d6",
+      "text": "Halfway through the contest, the tests of one task turn out to be wrong. What do you do?",
+      "stresses": ["judging again", "versioning"],
+      "followUps": [
+        {
+          "id": "oj-d6-f1",
+          "text": "You judge 30,000 submissions again while new ones keep coming in. Which go first?",
+          "stresses": ["priorities", "backlog"]
+        },
+        {
+          "id": "oj-d6-f2",
+          "text": "Someone was told \"correct\", and now it's wrong. How does your data show both?",
+          "stresses": ["history", "data model"]
+        }
+      ]
+    }
+  ],
+  "incidents": [
+    {
+      "id": "oj-i1",
+      "text": "No results have come in for a while, and the contest ends in eight minutes.",
+      "stresses": ["continuity", "communication"]
+    },
+    {
+      "id": "oj-i2",
+      "text": "Someone has broken out of your sandbox and posted a picture to prove it.",
+      "stresses": ["containment", "security"]
+    },
+    {
+      "id": "oj-i3",
+      "text": "The tasks for tomorrow's contest were public for two minutes this evening.",
+      "stresses": ["leak", "decisions"]
+    },
+    {
+      "id": "oj-i4",
+      "text": "For 20 minutes, every program in one of the languages has failed.",
+      "stresses": ["bad image", "rollback"]
+    },
+    {
+      "id": "oj-i5",
+      "text": "The ranking shows the same person in first and in third place.",
+      "stresses": ["data integrity", "diagnosis"]
+    }
+  ],
+  "reference": {
+    "mustCover": [
+      "Isolated runs with limits on time, memory, processes and network",
+      "A queue between receiving code and running it",
+      "The states of a submission, and a way for the browser to learn the result",
+      "A live ranking that isn't sorted from scratch for each view",
+      "A number of machines worked out from submissions per second and time per submission"
+    ],
+    "strongSignals": [
+      "Adding machines before a contest, since everyone knows when it starts",
+      "Keeping a submission apart from each judgement of it, with the version of the tests",
+      "Making it harmless to judge the same submission twice",
+      "Stopping at the first failed test, and working out what that saves"
+    ],
+    "commonMistakes": [
+      "Running submitted code inside the web server",
+      "Calling a container safe without saying what else limits the code",
+      "Keeping the request open until all tests have run",
+      "Building for hundreds of millions of people, when the peak is known and short"
+    ]
+  }
+}

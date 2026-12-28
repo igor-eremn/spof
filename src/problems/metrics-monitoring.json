@@ -1,0 +1,181 @@
+{
+  "id": "metrics-monitoring",
+  "title": "Metrics monitoring and alerting",
+  "difficulty": "hard",
+  "prompt": "Design a system that watches a company's servers and services. It collects numbers such as processor load and error counts, draws them on dashboards, and wakes somebody up when a number looks wrong. People need it most when everything else is failing.",
+  "scale": [
+    "500,000 machines and services each report 100 numbers every 10 seconds",
+    "A person is alerted within one minute",
+    "Exact numbers are kept for two weeks, summaries for two years"
+  ],
+  "usesDataFlow": true,
+  "twists": [
+    {
+      "id": "mm-t1",
+      "text": "It must go on working while the company's own data centre is unreachable.",
+      "stresses": ["independence", "failure isolation"]
+    },
+    {
+      "id": "mm-t2",
+      "text": "Engineers may attach any label they like to a number, including the id of a user.",
+      "stresses": ["cardinality", "indexing"]
+    },
+    {
+      "id": "mm-t3",
+      "text": "Somebody must be alerted within five seconds of a problem.",
+      "stresses": ["stream processing", "false alarms"]
+    }
+  ],
+  "deepDives": [
+    {
+      "id": "mm-d1",
+      "text": "How do the numbers get from 500,000 places to you?",
+      "stresses": ["push or pull", "ingestion"],
+      "followUps": [
+        {
+          "id": "mm-d1-f1",
+          "text": "One machine stops reporting. Is it broken, or did someone switch it off on purpose?",
+          "stresses": ["missing data", "service discovery"]
+        },
+        {
+          "id": "mm-d1-f2",
+          "text": "The part that collects is down for five minutes. Are those five minutes lost?",
+          "stresses": ["buffering", "data loss"]
+        }
+      ]
+    },
+    {
+      "id": "mm-d2",
+      "text": "Five million numbers arrive every second. How do you store them so that a chart still opens quickly?",
+      "stresses": ["time series storage", "write path"],
+      "followUps": [
+        {
+          "id": "mm-d2-f1",
+          "text": "Why not use the database that the company already has? What gives up first?",
+          "stresses": ["trade-offs", "estimation"]
+        },
+        {
+          "id": "mm-d2-f2",
+          "text": "How many bytes does one number take on disk, and how would you bring that down?",
+          "stresses": ["compression", "estimation"]
+        }
+      ]
+    },
+    {
+      "id": "mm-d3",
+      "text": "Somebody opens a chart of the past year for 2,000 machines. What do you read to draw it?",
+      "stresses": ["summaries", "query cost"],
+      "followUps": [
+        {
+          "id": "mm-d3-f1",
+          "text": "A spike that lasted two minutes isn't on that chart. Is that all right?",
+          "stresses": ["aggregation", "accuracy"]
+        },
+        {
+          "id": "mm-d3-f2",
+          "text": "For every minute you kept the 99th percentile of response times. Can you work out the day's from those?",
+          "stresses": ["percentiles", "histograms"]
+        }
+      ]
+    },
+    {
+      "id": "mm-d4",
+      "text": "How does a rule such as \"errors above 2% for five minutes\" turn into a ringing phone?",
+      "stresses": ["rule evaluation", "state"],
+      "followUps": [
+        {
+          "id": "mm-d4-f1",
+          "text": "The number goes back and forth across 2% all night. How often does the phone ring?",
+          "stresses": ["flapping", "deduplication"]
+        },
+        {
+          "id": "mm-d4-f2",
+          "text": "The server that checks this rule crashes after four of the five minutes. What becomes of the alert?",
+          "stresses": ["state recovery", "failover"]
+        }
+      ]
+    },
+    {
+      "id": "mm-d5",
+      "text": "One database fails, and 900 alerts go off because everything needs it. What does the person on call receive?",
+      "stresses": ["grouping", "alert fatigue"],
+      "followUps": [
+        {
+          "id": "mm-d5-f1",
+          "text": "You put them all into one message. What if there's a second, unrelated problem among them?",
+          "stresses": ["trade-offs", "noise"]
+        },
+        {
+          "id": "mm-d5-f2",
+          "text": "Nobody reacts to the message for ten minutes. What then?",
+          "stresses": ["escalation", "delivery"]
+        }
+      ]
+    },
+    {
+      "id": "mm-d6",
+      "text": "Who tells you that the monitoring itself has stopped?",
+      "stresses": ["self-monitoring", "independence"],
+      "followUps": [
+        {
+          "id": "mm-d6-f1",
+          "text": "The dashboards look calm because their numbers are ten minutes old. How would anyone notice?",
+          "stresses": ["freshness", "interface"]
+        },
+        {
+          "id": "mm-d6-f2",
+          "text": "In a large outage, 50 times more people open your dashboards. What do you protect first?",
+          "stresses": ["load shedding", "priorities"]
+        }
+      ]
+    }
+  ],
+  "incidents": [
+    {
+      "id": "mm-i1",
+      "text": "Since a release, one service puts a unique id into a label, and your storage is filling ten times faster.",
+      "stresses": ["cardinality", "limits"]
+    },
+    {
+      "id": "mm-i2",
+      "text": "There hasn't been a single alert for six hours. That has never happened before.",
+      "stresses": ["self-monitoring", "diagnosis"]
+    },
+    {
+      "id": "mm-i3",
+      "text": "Your main site is down, and so is the company that delivers your text messages.",
+      "stresses": ["redundancy", "dependencies"]
+    },
+    {
+      "id": "mm-i4",
+      "text": "Somebody silenced all alerts for a test last week and forgot to turn them on again.",
+      "stresses": ["silencing", "process"]
+    },
+    {
+      "id": "mm-i5",
+      "text": "All numbers have been arriving with a time that's one hour in the past.",
+      "stresses": ["late data", "clocks"]
+    }
+  ],
+  "reference": {
+    "mustCover": [
+      "A way to collect the numbers, by push or by pull, with a reason",
+      "A data model with name, labels, time and value",
+      "A store made for many writes and for reads over a span of time, with summaries of older data",
+      "Rules that are checked all the time, and a place where the state of each alert is kept",
+      "Alerts that are grouped, not repeated, and passed on when nobody reacts"
+    ],
+    "strongSignals": [
+      "Seeing that the number of different label combinations drives the cost",
+      "A buffer between collecting and storing, so that a slow store loses nothing",
+      "Keeping histograms instead of averaging percentiles",
+      "A separate and simpler check that watches the monitoring"
+    ],
+    "commonMistakes": [
+      "One table row per number, with no plan for the volume",
+      "Showing only averages, which hide the slowest requests",
+      "Reading missing numbers as zero, or as healthy",
+      "Running the monitoring on the same machines and network that it watches"
+    ]
+  }
+}

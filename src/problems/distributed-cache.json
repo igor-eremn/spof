@@ -1,0 +1,181 @@
+{
+  "id": "distributed-cache",
+  "title": "Distributed cache",
+  "difficulty": "medium",
+  "prompt": "Design a cache that many services in a company share. They store a value under a key, read it back a moment later, and can say how long it should live. It runs on many machines, but to the services it should look like one very fast store.",
+  "scale": [
+    "10 TB of cached data, in values that are mostly under 10 KB",
+    "5 million requests a second, nine reads for every write",
+    "99% of requests answered within 2 ms"
+  ],
+  "usesDataFlow": false,
+  "twists": [
+    {
+      "id": "dc-t1",
+      "text": "Once a value has been overwritten, nobody may ever read the old one again, not even for a moment.",
+      "stresses": ["consistency", "replication"]
+    },
+    {
+      "id": "dc-t2",
+      "text": "The cache must still have its contents after every machine has restarted at the same time.",
+      "stresses": ["persistence", "recovery"]
+    },
+    {
+      "id": "dc-t3",
+      "text": "Two hundred teams share it, and no team may slow down another or push out its data.",
+      "stresses": ["isolation", "quotas"]
+    }
+  ],
+  "deepDives": [
+    {
+      "id": "dc-d1",
+      "text": "You have a key and a hundred machines. How does a request find the right one?",
+      "stresses": ["partitioning", "routing"],
+      "followUps": [
+        {
+          "id": "dc-d1-f1",
+          "text": "You add ten machines on a busy afternoon. How much of the cache goes cold?",
+          "stresses": ["consistent hashing", "rebalancing"]
+        },
+        {
+          "id": "dc-d1-f2",
+          "text": "For a minute, two services disagree about which machines exist. What can go wrong?",
+          "stresses": ["membership", "stale reads"]
+        }
+      ]
+    },
+    {
+      "id": "dc-d2",
+      "text": "One machine is full. What do you throw away, and how do you decide that quickly?",
+      "stresses": ["eviction", "data structures"],
+      "followUps": [
+        {
+          "id": "dc-d2-f1",
+          "text": "A nightly report reads every key once. What does that do to your choice?",
+          "stresses": ["eviction policy", "scans"]
+        },
+        {
+          "id": "dc-d2-f2",
+          "text": "Half a million keys expire in the same second. Who removes them, and when?",
+          "stresses": ["expiry", "latency"]
+        }
+      ]
+    },
+    {
+      "id": "dc-d3",
+      "text": "One key is read a million times a second, ten times more than its machine can answer. What do you do?",
+      "stresses": ["hot key", "replication"],
+      "followUps": [
+        {
+          "id": "dc-d3-f1",
+          "text": "You put copies closer to the readers. How long may a copy be wrong?",
+          "stresses": ["staleness", "local caching"]
+        },
+        {
+          "id": "dc-d3-f2",
+          "text": "Now the hot key is also written all the time. Does your answer still hold?",
+          "stresses": ["write contention", "split counters"]
+        }
+      ]
+    },
+    {
+      "id": "dc-d4",
+      "text": "A machine dies and takes its share of the data with it. What do the services notice?",
+      "stresses": ["replication", "failover"],
+      "followUps": [
+        {
+          "id": "dc-d4-f1",
+          "text": "The copy that takes over was 200 milliseconds behind. What was lost, and who cares?",
+          "stresses": ["asynchronous replication", "durability"]
+        },
+        {
+          "id": "dc-d4-f2",
+          "text": "The dead machine was only cut off. It returns and still thinks it's in charge. What happens?",
+          "stresses": ["split brain", "leader election"]
+        }
+      ]
+    },
+    {
+      "id": "dc-d5",
+      "text": "A popular value expires, and 5,000 requests find it missing at the same moment. What reaches the database behind it?",
+      "stresses": ["cache stampede", "request merging"],
+      "followUps": [
+        {
+          "id": "dc-d5-f1",
+          "text": "You let one request through to fetch it, and it never comes back. How long do the others wait?",
+          "stresses": ["timeouts", "locks"]
+        },
+        {
+          "id": "dc-d5-f2",
+          "text": "People keep asking for a key that the database doesn't have either. What does each request cost you?",
+          "stresses": ["negative caching", "abuse"]
+        }
+      ]
+    },
+    {
+      "id": "dc-d6",
+      "text": "A service changes a row in its database, and the cached copy is now wrong. Whose job is it to fix that, and how?",
+      "stresses": ["invalidation", "cache patterns"],
+      "followUps": [
+        {
+          "id": "dc-d6-f1",
+          "text": "The database accepted the change, but removing the cached copy failed. What now?",
+          "stresses": ["dual writes", "retries"]
+        },
+        {
+          "id": "dc-d6-f2",
+          "text": "Two changes to the same row overtake each other. Can the older one stay in the cache for good?",
+          "stresses": ["race conditions", "versioning"]
+        }
+      ]
+    }
+  ],
+  "incidents": [
+    {
+      "id": "dc-i1",
+      "text": "Someone cleared the whole cache by mistake, and every request now goes to the databases.",
+      "stresses": ["cold start", "load shedding"]
+    },
+    {
+      "id": "dc-i2",
+      "text": "One team has started to store 40 MB values, and everyone's requests have become slow.",
+      "stresses": ["large values", "isolation"]
+    },
+    {
+      "id": "dc-i3",
+      "text": "A third of the machines are out of memory, while the others are half empty.",
+      "stresses": ["skew", "rebalancing"]
+    },
+    {
+      "id": "dc-i4",
+      "text": "Since a release this morning, services crash when they read values that the old version wrote.",
+      "stresses": ["compatibility", "rollback"]
+    },
+    {
+      "id": "dc-i5",
+      "text": "A network fault has cut the cluster in two, and both halves accept writes.",
+      "stresses": ["network partition", "consistency"]
+    }
+  ],
+  "reference": {
+    "mustCover": [
+      "Storing, reading and deleting a value with a time to live, and what a miss returns",
+      "A rule that maps keys to machines and moves few keys when machines come or go",
+      "An eviction policy, with the structures that make it quick",
+      "What happens to reads and writes when one machine fails",
+      "A number of machines worked out from both memory and requests per second"
+    ],
+    "strongSignals": [
+      "Comparing where routing happens (in the client, in a proxy or on any machine) by extra hops and ease of upgrades",
+      "Treating one hot key and unevenly filled machines as two different problems",
+      "Saying plainly which old values may be read, and for how long",
+      "Protecting the databases behind the cache while it's cold"
+    ],
+    "commonMistakes": [
+      "Taking the hash modulo the number of machines, so that one new machine moves nearly every key",
+      "Promising that reads are never stale while copying data asynchronously",
+      "Treating the cache as the only copy of something that can't be rebuilt",
+      "Giving all keys the same time to live, so that they expire together"
+    ]
+  }
+}

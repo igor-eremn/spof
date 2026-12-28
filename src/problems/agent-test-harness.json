@@ -1,0 +1,182 @@
+{
+  "id": "agent-test-harness",
+  "title": "Test harness for a coding agent",
+  "difficulty": "medium",
+  "prompt": "Design a system that tests a coding agent: a program that gets a software task and changes the code by itself until it thinks it's finished. The system lets the agent work on a large set of tasks, checks what it did, and tells the team whether a new version is better than the last one.",
+  "scale": [
+    "2,000 tasks, each in a code project of its own",
+    "50 versions of the agent are tested every day",
+    "The agent needs from 1 to 60 minutes for a task",
+    "All runs together may call the language model 20,000 times a minute"
+  ],
+  "usesDataFlow": true,
+  "twists": [
+    {
+      "id": "ah-t1",
+      "text": "The agent must now have the open internet while it works.",
+      "stresses": ["isolation", "repeatability"]
+    },
+    {
+      "id": "ah-t2",
+      "text": "The team wants a verdict ten minutes after every change to the agent.",
+      "stresses": ["sampling", "parallelism"]
+    },
+    {
+      "id": "ah-t3",
+      "text": "Most tasks no longer have an automatic check, because what matters is whether the work is good.",
+      "stresses": ["grading", "human review"]
+    }
+  ],
+  "deepDives": [
+    {
+      "id": "ah-d1",
+      "text": "The agent runs whatever commands it likes. Where do you let it do that?",
+      "stresses": ["sandboxing", "security"],
+      "followUps": [
+        {
+          "id": "ah-d1-f1",
+          "text": "It finds a password on the machine and sends it to a website. Which part of your design prevents that?",
+          "stresses": ["secrets", "network control"]
+        },
+        {
+          "id": "ah-d1-f2",
+          "text": "Each task needs other tools in other versions. How does a run still start within seconds?",
+          "stresses": ["images", "prepared machines"]
+        }
+      ]
+    },
+    {
+      "id": "ah-d2",
+      "text": "How do you decide whether the agent has solved a task?",
+      "stresses": ["grading", "correctness"],
+      "followUps": [
+        {
+          "id": "ah-d2-f1",
+          "text": "It made the tests pass by changing the tests. Do you notice?",
+          "stresses": ["tampering", "hidden checks"]
+        },
+        {
+          "id": "ah-d2-f2",
+          "text": "Its solution is good but isn't the one you had in mind, and the check fails. What do you do?",
+          "stresses": ["false negatives", "task quality"]
+        }
+      ]
+    },
+    {
+      "id": "ah-d3",
+      "text": "The same agent solves a task on Monday and fails it on Tuesday. What do you report?",
+      "stresses": ["randomness", "repeated runs"],
+      "followUps": [
+        {
+          "id": "ah-d3-f1",
+          "text": "The new version solved 61% of the tasks, the old one 59%. Is it better?",
+          "stresses": ["statistics", "decisions"]
+        },
+        {
+          "id": "ah-d3-f2",
+          "text": "Repeating everything ten times is too expensive. What do you repeat?",
+          "stresses": ["cost", "sampling"]
+        }
+      ]
+    },
+    {
+      "id": "ah-d4",
+      "text": "You have 100,000 runs a day. How do you keep the hour-long ones from holding up the result?",
+      "stresses": ["scheduling", "parallelism"],
+      "followUps": [
+        {
+          "id": "ah-d4-f1",
+          "text": "A machine disappears 50 minutes into a task. What do you do with that run?",
+          "stresses": ["retries", "lost work"]
+        },
+        {
+          "id": "ah-d4-f2",
+          "text": "An agent has been repeating the same step for 40 minutes. Who stops it, and what do you record?",
+          "stresses": ["limits", "timeouts"]
+        }
+      ]
+    },
+    {
+      "id": "ah-d5",
+      "text": "All runs share one limit on calls to the model. How do you divide it?",
+      "stresses": ["rate limiting", "backpressure"],
+      "followUps": [
+        {
+          "id": "ah-d5-f1",
+          "text": "A run waited 20 minutes for its turn and then ran out of time. Did the agent fail?",
+          "stresses": ["measurement", "fairness"]
+        },
+        {
+          "id": "ah-d5-f2",
+          "text": "Could you reuse the model's answers from an earlier run? When would that be wrong?",
+          "stresses": ["caching", "validity"]
+        }
+      ]
+    },
+    {
+      "id": "ah-d6",
+      "text": "A task that always worked now fails. How does an engineer find out why?",
+      "stresses": ["traces", "observability"],
+      "followUps": [
+        {
+          "id": "ah-d6-f1",
+          "text": "One run writes 300 MB of logs. What do you keep, and for how long?",
+          "stresses": ["storage", "retention"]
+        },
+        {
+          "id": "ah-d6-f2",
+          "text": "Two versions fail the same task for different reasons. How does your system show that?",
+          "stresses": ["failure types", "comparison"]
+        }
+      ]
+    }
+  ],
+  "incidents": [
+    {
+      "id": "ah-i1",
+      "text": "Every task has failed in the last hour, for all versions of the agent.",
+      "stresses": ["shared dependency", "diagnosis"]
+    },
+    {
+      "id": "ah-i2",
+      "text": "An agent under test has opened tickets in the real project of a company you don't know.",
+      "stresses": ["containment", "network control"]
+    },
+    {
+      "id": "ah-i3",
+      "text": "Last night's tests cost 30 times more than usual.",
+      "stresses": ["cost limits", "runaway runs"]
+    },
+    {
+      "id": "ah-i4",
+      "text": "It turns out that 200 of the task folders contained the solution all along.",
+      "stresses": ["leaked answers", "trust in results"]
+    },
+    {
+      "id": "ah-i5",
+      "text": "The team decides about a release in one hour, and a third of the runs haven't finished.",
+      "stresses": ["partial results", "communication"]
+    }
+  ],
+  "reference": {
+    "mustCover": [
+      "A fresh and isolated environment for each run, with limits on time, memory, network and cost",
+      "A task format with the starting code, the instruction and the check",
+      "A queue with workers that run tasks side by side and survive the loss of a machine",
+      "A check that runs after the agent has finished, out of its reach",
+      "Stored results and records of each step, so that two versions can be compared"
+    ],
+    "strongSignals": [
+      "Telling a failure of the agent from a failure of the system around it",
+      "Repeated runs, and a score that comes with its uncertainty",
+      "Recording the exact version of everything, so that a run can be repeated",
+      "A small, quick set for each change and the full set before a release"
+    ],
+    "commonMistakes": [
+      "Running the agent's commands on a shared machine with real passwords",
+      "Believing the agent when it says that it's finished",
+      "Calling one or two points of difference progress after a single run",
+      "Repeating failed runs until they pass and reporting only the last one"
+    ]
+  }
+}

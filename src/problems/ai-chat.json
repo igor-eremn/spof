@@ -1,0 +1,182 @@
+{
+  "id": "ai-chat",
+  "title": "AI chat service",
+  "difficulty": "medium",
+  "prompt": "Design a website where people talk to a large language model. They write a message and watch the answer appear word by word. They can come back later and carry on with any earlier conversation. The model runs on your own servers.",
+  "scale": [
+    "50 million people a day, who send about 10 messages each",
+    "An answer takes 15 seconds to write, and its first word appears within one second",
+    "One model server can write 50 answers at the same time",
+    "Conversations are kept until the person deletes them"
+  ],
+  "usesDataFlow": false,
+  "twists": [
+    {
+      "id": "ai-t1",
+      "text": "An answer may now take an hour, because the model works on it by itself, and people close the page.",
+      "stresses": ["background work", "notifications"]
+    },
+    {
+      "id": "ai-t2",
+      "text": "Each conversation must be stored and answered in the person's own country.",
+      "stresses": ["data location", "capacity"]
+    },
+    {
+      "id": "ai-t3",
+      "text": "Several people now share a conversation with the model and write at the same time.",
+      "stresses": ["ordering", "concurrency"]
+    }
+  ],
+  "deepDives": [
+    {
+      "id": "ai-d1",
+      "text": "How do the words get to the screen while the model is still writing?",
+      "stresses": ["streaming", "connections"],
+      "followUps": [
+        {
+          "id": "ai-d1-f1",
+          "text": "The connection breaks in the middle of an answer. What does the person see after a reload?",
+          "stresses": ["resuming", "buffering"]
+        },
+        {
+          "id": "ai-d1-f2",
+          "text": "They press \"Stop\". How does the model find out, and how quickly?",
+          "stresses": ["cancellation", "wasted work"]
+        }
+      ]
+    },
+    {
+      "id": "ai-d2",
+      "text": "There are twice as many questions as your model servers can handle. Who waits, and what do they see?",
+      "stresses": ["queueing", "admission control"],
+      "followUps": [
+        {
+          "id": "ai-d2-f1",
+          "text": "People who pay should wait less. How do you do that without leaving everyone else with nothing?",
+          "stresses": ["priorities", "fairness"]
+        },
+        {
+          "id": "ai-d2-f2",
+          "text": "A new model server needs ten minutes until it can answer. What do you do in those ten minutes?",
+          "stresses": ["scaling delay", "spare capacity"]
+        }
+      ]
+    },
+    {
+      "id": "ai-d3",
+      "text": "How do you decide which question goes to which model server?",
+      "stresses": ["load balancing", "batching"],
+      "followUps": [
+        {
+          "id": "ai-d3-f1",
+          "text": "Somebody pastes in 300 pages. What do the others on that server notice?",
+          "stresses": ["long inputs", "interference"]
+        },
+        {
+          "id": "ai-d3-f2",
+          "text": "Would it help to send a conversation to the same server each time? What would that cost you?",
+          "stresses": ["reusing work", "affinity"]
+        }
+      ]
+    },
+    {
+      "id": "ai-d4",
+      "text": "The model remembers nothing from one message to the next. How does a conversation work, then?",
+      "stresses": ["context", "state"],
+      "followUps": [
+        {
+          "id": "ai-d4-f1",
+          "text": "The conversation is now longer than the model can read. What do you leave out?",
+          "stresses": ["context limits", "summaries"]
+        },
+        {
+          "id": "ai-d4-f2",
+          "text": "What does the hundredth message cost you, compared with the first?",
+          "stresses": ["cost growth", "estimation"]
+        }
+      ]
+    },
+    {
+      "id": "ai-d5",
+      "text": "You store billions of conversations. How does a person's list open at once?",
+      "stresses": ["data model", "partitioning"],
+      "followUps": [
+        {
+          "id": "ai-d5-f1",
+          "text": "An answer is still being written. When do you save it?",
+          "stresses": ["durability", "partial writes"]
+        },
+        {
+          "id": "ai-d5-f2",
+          "text": "Someone goes back, changes an earlier message and gets another answer. What does your data look like now?",
+          "stresses": ["branching", "data model"]
+        }
+      ]
+    },
+    {
+      "id": "ai-d6",
+      "text": "How do you keep one person from using up everything, by accident or on purpose?",
+      "stresses": ["usage limits", "fairness"],
+      "followUps": [
+        {
+          "id": "ai-d6-f1",
+          "text": "You count messages. Why might that be the wrong thing to count?",
+          "stresses": ["metering", "cost"]
+        },
+        {
+          "id": "ai-d6-f2",
+          "text": "You know what an answer cost only when it's finished. How do you hold people to a limit?",
+          "stresses": ["reservations", "accounting"]
+        }
+      ]
+    }
+  ],
+  "incidents": [
+    {
+      "id": "ai-i1",
+      "text": "Some people see the titles of strangers' conversations in their own list.",
+      "stresses": ["data leak", "containment"]
+    },
+    {
+      "id": "ai-i2",
+      "text": "With the new version of the model, answers never come to an end, and all servers are full.",
+      "stresses": ["runaway answers", "rollback"]
+    },
+    {
+      "id": "ai-i3",
+      "text": "A quarter of your model servers disappeared, at the busiest hour of the week.",
+      "stresses": ["capacity loss", "load shedding"]
+    },
+    {
+      "id": "ai-i4",
+      "text": "One customer's script has started 80,000 conversations since lunch.",
+      "stresses": ["abuse", "limits"]
+    },
+    {
+      "id": "ai-i5",
+      "text": "Everything runs normally, but people say that the answers have been much worse since yesterday.",
+      "stresses": ["quality monitoring", "diagnosis"]
+    }
+  ],
+  "reference": {
+    "mustCover": [
+      "A named way to stream an answer to the browser, such as server-sent events",
+      "Conversations that are stored, and sent to the model again with each message",
+      "A queue or a limit in front of the model servers, which are the scarce part",
+      "A limit for each person",
+      "A number of model servers worked out from messages per second and time per answer"
+    ],
+    "strongSignals": [
+      "Keeping web servers apart from model servers and scaling each by itself",
+      "Letting an answer go on, and saving it, when the browser disconnects",
+      "Measuring use in tokens, both read and written",
+      "A plan for too many questions, such as shorter answers, a smaller model or an honest queue"
+    ],
+    "commonMistakes": [
+      "Showing nothing until the whole answer is ready",
+      "Treating model servers as if they could be added in seconds",
+      "Adding model servers by processor load, which says little about how full they are",
+      "Forgetting that the model reads the whole conversation again for each message"
+    ]
+  }
+}

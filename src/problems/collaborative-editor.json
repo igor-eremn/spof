@@ -1,0 +1,182 @@
+{
+  "id": "collaborative-editor",
+  "title": "Collaborative document editor",
+  "difficulty": "hard",
+  "prompt": "Design an online editor in which several people can write in the same document at once. Everyone sees the others' changes and cursors as they happen. Nobody should lose a sentence because somebody else was writing too.",
+  "scale": [
+    "100 million documents, of which 1 million are open at the same time",
+    "Up to 100 people write in one document",
+    "A change is on everyone's screen within 200 ms",
+    "Any earlier version can be opened"
+  ],
+  "usesDataFlow": false,
+  "twists": [
+    {
+      "id": "ce-t1",
+      "text": "People must be able to write for a week without a connection and combine their work afterwards.",
+      "stresses": ["offline", "merging"]
+    },
+    {
+      "id": "ce-t2",
+      "text": "Your servers must never be able to read the text.",
+      "stresses": ["end-to-end encryption", "merging on the client"]
+    },
+    {
+      "id": "ce-t3",
+      "text": "During a live event, ten people write in one document and 200,000 read along.",
+      "stresses": ["fan-out", "read scaling"]
+    }
+  ],
+  "deepDives": [
+    {
+      "id": "ce-d1",
+      "text": "Two people type in the same place at the same moment. What does each of them see, and why is it the same?",
+      "stresses": ["conflict resolution", "convergence"],
+      "followUps": [
+        {
+          "id": "ce-d1-f1",
+          "text": "One person deletes a paragraph while another is correcting a word in it. What's left?",
+          "stresses": ["intent", "conflict resolution"]
+        },
+        {
+          "id": "ce-d1-f2",
+          "text": "People have been working in this document for two years. How much does your method have to remember?",
+          "stresses": ["history growth", "compaction"]
+        }
+      ]
+    },
+    {
+      "id": "ce-d2",
+      "text": "How does a keystroke on one screen reach the other 99?",
+      "stresses": ["open connections", "fan-out"],
+      "followUps": [
+        {
+          "id": "ce-d2-f1",
+          "text": "Those people are connected to different servers. How does the change get across?",
+          "stresses": ["routing", "publish and subscribe"]
+        },
+        {
+          "id": "ce-d2-f2",
+          "text": "Do you send every keystroke by itself? Where do you draw the line?",
+          "stresses": ["batching", "latency"]
+        }
+      ]
+    },
+    {
+      "id": "ce-d3",
+      "text": "At what moment is somebody's sentence really saved?",
+      "stresses": ["durability", "acknowledgement"],
+      "followUps": [
+        {
+          "id": "ce-d3-f1",
+          "text": "A server shows a change to the others and crashes before storing it. Who has what now?",
+          "stresses": ["write order", "recovery"]
+        },
+        {
+          "id": "ce-d3-f2",
+          "text": "A document consists of four million small changes. How do you open it quickly?",
+          "stresses": ["snapshots", "replaying a log"]
+        }
+      ]
+    },
+    {
+      "id": "ce-d4",
+      "text": "Someone's train enters a tunnel, and they keep typing for ten minutes. What happens when they come out?",
+      "stresses": ["reconnecting", "local queue"],
+      "followUps": [
+        {
+          "id": "ce-d4-f1",
+          "text": "They close the laptop while still in the tunnel. Where is their text?",
+          "stresses": ["local storage", "data loss"]
+        },
+        {
+          "id": "ce-d4-f2",
+          "text": "In those ten minutes, somebody took away their right to edit. What happens to what they wrote?",
+          "stresses": ["permissions", "conflict"]
+        }
+      ]
+    },
+    {
+      "id": "ce-d5",
+      "text": "Someone wants the document back as it was last Thursday, and others are writing in it right now. How?",
+      "stresses": ["version history", "restoring"],
+      "followUps": [
+        {
+          "id": "ce-d5-f1",
+          "text": "You press undo, but others have typed since your last change. What gets undone?",
+          "stresses": ["undo", "operation history"]
+        },
+        {
+          "id": "ce-d5-f2",
+          "text": "A password was pasted into the document and deleted a second later. Is it gone?",
+          "stresses": ["deletion", "privacy"]
+        }
+      ]
+    },
+    {
+      "id": "ce-d6",
+      "text": "How do you show everybody's cursor without slowing down the changes that matter?",
+      "stresses": ["short-lived data", "priorities"],
+      "followUps": [
+        {
+          "id": "ce-d6-f1",
+          "text": "Someone adds a line above your cursor. Where is your cursor now, on their screen?",
+          "stresses": ["position mapping", "consistency"]
+        },
+        {
+          "id": "ce-d6-f2",
+          "text": "A person's connection ends without a goodbye. How long do the others still see them?",
+          "stresses": ["presence", "timeouts"]
+        }
+      ]
+    }
+  ],
+  "incidents": [
+    {
+      "id": "ce-i1",
+      "text": "Two people compare their screens over the phone, and the same document isn't the same.",
+      "stresses": ["divergence", "repair"]
+    },
+    {
+      "id": "ce-i2",
+      "text": "A company asked all of its 20,000 employees to open one document at 9:00. It's 9:01.",
+      "stresses": ["hot document", "degradation"]
+    },
+    {
+      "id": "ce-i3",
+      "text": "A release cut every connection, and a million editors are reconnecting at once.",
+      "stresses": ["reconnect storm", "backoff"]
+    },
+    {
+      "id": "ce-i4",
+      "text": "Someone pasted an entire book, and the editor has frozen for everyone in that document.",
+      "stresses": ["limits", "client performance"]
+    },
+    {
+      "id": "ce-i5",
+      "text": "Documents that were shared by private link are turning up in a search engine.",
+      "stresses": ["access control", "privacy"]
+    }
+  ],
+  "reference": {
+    "mustCover": [
+      "A named method for merging changes, such as operational transformation or a CRDT, and why all copies end up the same",
+      "An open connection to each editor, and how people in one document reach each other",
+      "Changes stored as a log, with snapshots so that a document opens quickly",
+      "What happens to changes made without a connection",
+      "Permission checks both when a document is opened and when it's changed"
+    ],
+    "strongSignals": [
+      "One place that puts the changes of a document in order, and a plan for when it fails",
+      "Keeping cursors apart from the text, because they may get lost",
+      "Comparing merging methods by memory, difficulty and work without a connection",
+      "Showing a change on the writer's own screen at once, and adjusting it afterwards"
+    ],
+    "commonMistakes": [
+      "Letting the last save win for the whole document",
+      "Locking paragraphs, although people are meant to write together",
+      "Sending the whole document with each keystroke",
+      "Naming a merging method without being able to walk through one example"
+    ]
+  }
+}

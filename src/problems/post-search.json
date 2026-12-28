@@ -1,0 +1,182 @@
+{
+  "id": "post-search",
+  "title": "Social network post search",
+  "difficulty": "hard",
+  "prompt": "Design the search of a social network. People type one or more words and get the posts that contain them, either the newest first or the most liked first. A post can be found soon after it's written.",
+  "scale": [
+    "1 billion new posts and 10 billion likes a day",
+    "10,000 searches a second",
+    "Posts go back ten years",
+    "Results within 500 ms, and a new post can be found within a minute"
+  ],
+  "usesDataFlow": false,
+  "twists": [
+    {
+      "id": "ps-t1",
+      "text": "Most posts may be seen only by the author's friends, and the search must respect that for each person.",
+      "stresses": ["permissions", "filtering"]
+    },
+    {
+      "id": "ps-t2",
+      "text": "A deleted post must be gone from all results within two seconds.",
+      "stresses": ["deletion", "consistency"]
+    },
+    {
+      "id": "ps-t3",
+      "text": "People can save a search and are told right away when a new post matches it.",
+      "stresses": ["reversed search", "fan-out"]
+    }
+  ],
+  "deepDives": [
+    {
+      "id": "ps-d1",
+      "text": "How do you find the posts that contain a word, among trillions of posts?",
+      "stresses": ["inverted index", "partitioning"],
+      "followUps": [
+        {
+          "id": "ps-d1-f1",
+          "text": "Someone searches for two very common words together. How much do you have to read?",
+          "stresses": ["intersection", "query cost"]
+        },
+        {
+          "id": "ps-d1-f2",
+          "text": "Do you split the index by word or by post? What does your choice make harder?",
+          "stresses": ["sharding", "trade-offs"]
+        }
+      ]
+    },
+    {
+      "id": "ps-d2",
+      "text": "Somebody publishes a post. What has to happen before others can find it?",
+      "stresses": ["ingestion", "delay"],
+      "followUps": [
+        {
+          "id": "ps-d2-f1",
+          "text": "On New Year's Eve, that falls ten minutes behind. What do people who search notice?",
+          "stresses": ["backlog", "freshness"]
+        },
+        {
+          "id": "ps-d2-f2",
+          "text": "The author corrects a word in the post. What changes in your index?",
+          "stresses": ["updates", "outdated entries"]
+        }
+      ]
+    },
+    {
+      "id": "ps-d3",
+      "text": "People want the most liked posts first, and over 100,000 likes arrive each second. How do you keep that order?",
+      "stresses": ["ranking", "write load"],
+      "followUps": [
+        {
+          "id": "ps-d3-f1",
+          "text": "How far off may the like counts in your index be? What does that do to the first page?",
+          "stresses": ["approximate ranking", "sorting again"]
+        },
+        {
+          "id": "ps-d3-f2",
+          "text": "An eight-year-old post suddenly gets a million likes. How does it climb in the results?",
+          "stresses": ["index updates", "old data"]
+        }
+      ]
+    },
+    {
+      "id": "ps-d4",
+      "text": "Most searches are about this week, and the rest could be about any day in ten years. How do you store that?",
+      "stresses": ["storage tiers", "cost"],
+      "followUps": [
+        {
+          "id": "ps-d4-f1",
+          "text": "There are only three matches from this week. Do you go on to older posts, and who decides?",
+          "stresses": ["fallback", "latency"]
+        },
+        {
+          "id": "ps-d4-f2",
+          "text": "How large is your index compared with the posts themselves? Show me the sum.",
+          "stresses": ["estimation", "compression"]
+        }
+      ]
+    },
+    {
+      "id": "ps-d5",
+      "text": "One search asks 300 machines at the same time. What decides how long it takes?",
+      "stresses": ["tail latency", "combining results"],
+      "followUps": [
+        {
+          "id": "ps-d5-f1",
+          "text": "One of them doesn't answer. What do you show?",
+          "stresses": ["partial results", "timeouts"]
+        },
+        {
+          "id": "ps-d5-f2",
+          "text": "New posts keep arriving. How does page two neither repeat nor skip a post?",
+          "stresses": ["pagination", "cursors"]
+        }
+      ]
+    },
+    {
+      "id": "ps-d6",
+      "text": "A goal is scored, and a million people search for the same name within a minute. What happens?",
+      "stresses": ["hot terms", "caching"],
+      "followUps": [
+        {
+          "id": "ps-d6-f1",
+          "text": "A stored result is 30 seconds old. For which searches is that fine, and for which isn't it?",
+          "stresses": ["staleness", "requirements"]
+        },
+        {
+          "id": "ps-d6-f2",
+          "text": "The same name is also in most of the posts written in that minute. What does that do to the index?",
+          "stresses": ["hot partition", "write load"]
+        }
+      ]
+    }
+  ],
+  "incidents": [
+    {
+      "id": "ps-i1",
+      "text": "A search for one common first name finds nothing. All other searches work.",
+      "stresses": ["partial failure", "diagnosis"]
+    },
+    {
+      "id": "ps-i2",
+      "text": "Posts by people who deleted their accounts last year can be found again.",
+      "stresses": ["privacy", "restored data"]
+    },
+    {
+      "id": "ps-i3",
+      "text": "Spammers put the most searched words of the day into every post, and the newest results are all theirs.",
+      "stresses": ["abuse", "ranking"]
+    },
+    {
+      "id": "ps-i4",
+      "text": "A new index is being built. It'll take nine more days, and the disks will be full in four.",
+      "stresses": ["capacity", "planning"]
+    },
+    {
+      "id": "ps-i5",
+      "text": "A single app repeats one very expensive search, and it takes up half of your machines.",
+      "stresses": ["query limits", "abuse"]
+    }
+  ],
+  "reference": {
+    "mustCover": [
+      "An index from words to posts, and how text is cut into words",
+      "The way from a new post to one that can be found, with its delay",
+      "Both orders, by time and by likes, and how the second is kept up to date",
+      "How the index is split over machines, and what a single search touches",
+      "An estimate of the size of the posts and of the index"
+    ],
+    "strongSignals": [
+      "Comparing a split by word with a split by post, for reading, writing and very common words",
+      "Fetching more posts than needed by a rough like count, then sorting them by the exact one",
+      "Keeping new and old posts on different kinds of storage",
+      "A limit on how many posts are read for each word"
+    ],
+    "commonMistakes": [
+      "Searching a text column in the database with a wildcard",
+      "Updating the index for each like",
+      "Naming a search product without being able to say what it does inside",
+      "Forgetting that deleted posts have to leave the index too"
+    ]
+  }
+}

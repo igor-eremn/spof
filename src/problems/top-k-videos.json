@@ -1,0 +1,181 @@
+{
+  "id": "top-k-videos",
+  "title": "Top K videos",
+  "difficulty": "hard",
+  "prompt": "Design the part of a video site that answers one question: which videos are being watched the most? It shows the top 100 for the last hour, the last day and all time. The lists are on the home page, so everybody sees them.",
+  "scale": [
+    "70 billion views a day, of about 4 billion videos",
+    "A view counts in the lists within one minute",
+    "A list loads in under 50 ms"
+  ],
+  "usesDataFlow": true,
+  "twists": [
+    {
+      "id": "tk-t1",
+      "text": "The hour now slides along: at 10:37 it means from 9:37 to 10:37, not from 9:00 to 10:00.",
+      "stresses": ["sliding windows", "state size"]
+    },
+    {
+      "id": "tk-t2",
+      "text": "Everyone gets a list of their own, made from what the people they follow have watched.",
+      "stresses": ["personalisation", "precomputation"]
+    },
+    {
+      "id": "tk-t3",
+      "text": "Creators are paid by these numbers, so each one must be exact and open to proof.",
+      "stresses": ["accuracy", "audit"]
+    }
+  ],
+  "deepDives": [
+    {
+      "id": "tk-d1",
+      "text": "About a million views arrive every second, for billions of videos. How do you count them?",
+      "stresses": ["partitioning", "stream processing"],
+      "followUps": [
+        {
+          "id": "tk-d1-f1",
+          "text": "A tenth of all views are for one video. What happens to the machine that counts it?",
+          "stresses": ["hot key", "skew"]
+        },
+        {
+          "id": "tk-d1-f2",
+          "text": "One of the counting machines restarts. Where does it get its numbers from?",
+          "stresses": ["checkpoints", "recovery"]
+        }
+      ]
+    },
+    {
+      "id": "tk-d2",
+      "text": "The counts are spread over 200 machines. How do you get one top 100?",
+      "stresses": ["merging", "heaps"],
+      "followUps": [
+        {
+          "id": "tk-d2-f1",
+          "text": "Is it enough if each machine sends its own top 100? When would it not be?",
+          "stresses": ["correctness", "partitioning"]
+        },
+        {
+          "id": "tk-d2-f2",
+          "text": "One of the 200 is slow to answer. Do you wait for it?",
+          "stresses": ["tail latency", "partial results"]
+        }
+      ]
+    },
+    {
+      "id": "tk-d3",
+      "text": "How does a view from 61 minutes ago leave the list for the last hour?",
+      "stresses": ["expiring windows", "buckets"],
+      "followUps": [
+        {
+          "id": "tk-d3-f1",
+          "text": "What do the hour, the day and all time cost you in memory? Show me the sum.",
+          "stresses": ["estimation", "state size"]
+        },
+        {
+          "id": "tk-d3-f2",
+          "text": "A phone was offline yesterday and sends its views now. Which lists change?",
+          "stresses": ["late events", "event time"]
+        }
+      ]
+    },
+    {
+      "id": "tk-d4",
+      "text": "Would you accept counts that are slightly wrong? What would you get for it?",
+      "stresses": ["approximate counting", "trade-offs"],
+      "followUps": [
+        {
+          "id": "tk-d4-f1",
+          "text": "Numbers 99 to 105 are nearly equal. How wrong can your list be there, and does it matter?",
+          "stresses": ["error bounds", "ranking"]
+        },
+        {
+          "id": "tk-d4-f2",
+          "text": "How would you find out how wrong the live system is?",
+          "stresses": ["validation", "recounting"]
+        }
+      ]
+    },
+    {
+      "id": "tk-d5",
+      "text": "The home page asks for these lists 100,000 times a second. What does one request touch?",
+      "stresses": ["caching", "precomputation"],
+      "followUps": [
+        {
+          "id": "tk-d5-f1",
+          "text": "The next list isn't ready in time. What do people see?",
+          "stresses": ["staleness", "fallback"]
+        },
+        {
+          "id": "tk-d5-f2",
+          "text": "Now there should be a top 100 for each country and category. What grows, and by how much?",
+          "stresses": ["dimensions", "storage"]
+        }
+      ]
+    },
+    {
+      "id": "tk-d6",
+      "text": "What counts as a view, and how do you stop people from buying a place in the list?",
+      "stresses": ["fraud", "definitions"],
+      "followUps": [
+        {
+          "id": "tk-d6-f1",
+          "text": "An hour later you learn that a million views were fake. How do you take them out?",
+          "stresses": ["corrections", "reprocessing"]
+        },
+        {
+          "id": "tk-d6-f2",
+          "text": "A phone sends the same view twice because the first try seemed to fail. Do you notice?",
+          "stresses": ["idempotency", "deduplication"]
+        }
+      ]
+    }
+  ],
+  "incidents": [
+    {
+      "id": "tk-i1",
+      "text": "Number one in the last hour is a video that was deleted this morning.",
+      "stresses": ["filtering", "consistency"]
+    },
+    {
+      "id": "tk-i2",
+      "text": "The lists haven't changed for 45 minutes, and nothing has reported an error.",
+      "stresses": ["freshness", "monitoring"]
+    },
+    {
+      "id": "tk-i3",
+      "text": "Views doubled within one minute, in every country at once.",
+      "stresses": ["diagnosis", "duplicates"]
+    },
+    {
+      "id": "tk-i4",
+      "text": "For three days, a bug counted every preview as a view. The all-time list is wrong.",
+      "stresses": ["reprocessing", "repair"]
+    },
+    {
+      "id": "tk-i5",
+      "text": "The video at number one is harmful, and its place in the list brings it more viewers every second.",
+      "stresses": ["moderation", "emergency switch"]
+    }
+  ],
+  "reference": {
+    "mustCover": [
+      "Views going through a partitioned log or queue before they're counted",
+      "Counts per video and slice of time, so that old views can leave a window",
+      "A correct way to turn each machine's leaders into one list",
+      "Lists that are prepared in advance and only read when the page loads",
+      "A way to get the counts back after a crash"
+    ],
+    "strongSignals": [
+      "Explaining why merging the local lists is correct if each video is counted in one place",
+      "Splitting the count of a very popular video and adding it up again",
+      "Choosing exact or approximate counts by memory and by what an error costs",
+      "A slower, exact recount from stored events that checks and repairs the quick one"
+    ],
+    "commonMistakes": [
+      "Sorting all videos in a database for each request",
+      "Adding one to a database row for every view",
+      "Wanting to subtract old views without knowing when they happened",
+      "Spreading one video over several machines and then merging only their local top lists"
+    ]
+  }
+}

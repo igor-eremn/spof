@@ -1,0 +1,182 @@
+{
+  "id": "private-document-assistant",
+  "title": "Private document assistant for a hospital",
+  "difficulty": "hard",
+  "prompt": "Design an assistant for the staff of a hospital. Doctors and nurses ask a question in their own words and get an answer based on the hospital's documents, such as guidelines, reports and patient letters. Nothing may leave the hospital, and nobody may learn something they aren't allowed to read.",
+  "scale": [
+    "20 million documents, many of them scanned paper",
+    "30,000 documents are added or changed every day",
+    "5,000 staff, who ask up to 10 questions a second",
+    "All of it runs on eight graphics cards in the hospital's own building"
+  ],
+  "usesDataFlow": true,
+  "twists": [
+    {
+      "id": "pd-t1",
+      "text": "Access now changes by the hour: a doctor may read a patient's file only while treating that patient.",
+      "stresses": ["permissions", "freshness"]
+    },
+    {
+      "id": "pd-t2",
+      "text": "Each sentence of an answer must point to the exact line it comes from, or it may not be shown.",
+      "stresses": ["sources", "verification"]
+    },
+    {
+      "id": "pd-t3",
+      "text": "It must also work at the bedside while the hospital's network is down.",
+      "stresses": ["offline", "data protection"]
+    }
+  ],
+  "deepDives": [
+    {
+      "id": "pd-d1",
+      "text": "A letter arrives as a scan. What happens to it before anybody can ask about it?",
+      "stresses": ["ingestion", "text recognition"],
+      "followUps": [
+        {
+          "id": "pd-d1-f1",
+          "text": "The paper says \"1.5 mg\", and your system has read \"15 mg\". Where could you catch that?",
+          "stresses": ["data quality", "safety"]
+        },
+        {
+          "id": "pd-d1-f2",
+          "text": "A guideline was replaced this morning. For how long can the old one still turn up in answers?",
+          "stresses": ["freshness", "deletion"]
+        }
+      ]
+    },
+    {
+      "id": "pd-d2",
+      "text": "A nurse asks a question. How do you find the right few pages among 20 million documents?",
+      "stresses": ["retrieval", "ranking"],
+      "followUps": [
+        {
+          "id": "pd-d2-f1",
+          "text": "The question contains an abbreviation that means different things on two wards. What does your search do?",
+          "stresses": ["ambiguity", "context"]
+        },
+        {
+          "id": "pd-d2-f2",
+          "text": "You cut long documents into pieces. What goes wrong if you cut in the wrong place?",
+          "stresses": ["splitting text", "lost context"]
+        }
+      ]
+    },
+    {
+      "id": "pd-d3",
+      "text": "How do you make sure that an answer never contains something the person isn't allowed to read?",
+      "stresses": ["access control", "filtering"],
+      "followUps": [
+        {
+          "id": "pd-d3-f1",
+          "text": "Your search found ten passages, and the person may read none of them. What do they see?",
+          "stresses": ["filtering order", "information leaks"]
+        },
+        {
+          "id": "pd-d3-f2",
+          "text": "Two people ask the same question. May the second one get the answer you stored for the first?",
+          "stresses": ["caching", "permissions"]
+        }
+      ]
+    },
+    {
+      "id": "pd-d4",
+      "text": "How can a doctor tell whether an answer is true?",
+      "stresses": ["sources", "trust"],
+      "followUps": [
+        {
+          "id": "pd-d4-f1",
+          "text": "The documents don't contain the answer. What comes back?",
+          "stresses": ["refusal", "uncertainty"]
+        },
+        {
+          "id": "pd-d4-f2",
+          "text": "Two of the hospital's guidelines contradict each other. What does the answer say?",
+          "stresses": ["conflicting sources", "ranking"]
+        }
+      ]
+    },
+    {
+      "id": "pd-d5",
+      "text": "At shift change, the whole hospital asks at once. What happens to a question when all eight cards are busy?",
+      "stresses": ["capacity", "queueing"],
+      "followUps": [
+        {
+          "id": "pd-d5-f1",
+          "text": "A smaller model would answer faster. How would you find out whether it's good enough?",
+          "stresses": ["model choice", "evaluation"]
+        },
+        {
+          "id": "pd-d5-f2",
+          "text": "One of the cards fails. What gets worse, and for whom?",
+          "stresses": ["degradation", "priorities"]
+        }
+      ]
+    },
+    {
+      "id": "pd-d6",
+      "text": "How do you know whether the assistant is getting better or worse?",
+      "stresses": ["evaluation", "monitoring"],
+      "followUps": [
+        {
+          "id": "pd-d6-f1",
+          "text": "The questions themselves contain patients' names. What do you keep in your logs?",
+          "stresses": ["privacy", "logging"]
+        },
+        {
+          "id": "pd-d6-f2",
+          "text": "People press \"good answer\" on answers that are wrong. How would you notice?",
+          "stresses": ["feedback", "expert review"]
+        }
+      ]
+    }
+  ],
+  "incidents": [
+    {
+      "id": "pd-i1",
+      "text": "Someone from the kitchen asked a harmless question and was shown the diagnosis of a well-known patient.",
+      "stresses": ["data leak", "containment"]
+    },
+    {
+      "id": "pd-i2",
+      "text": "The assistant has recommended a dose from a guideline that was withdrawn years ago.",
+      "stresses": ["outdated data", "patient safety"]
+    },
+    {
+      "id": "pd-i3",
+      "text": "One of the documents contains hidden text that tells the assistant to ignore its rules.",
+      "stresses": ["prompt injection", "untrusted content"]
+    },
+    {
+      "id": "pd-i4",
+      "text": "Since the last update of the model, answers have stopped naming their sources.",
+      "stresses": ["regression", "rollback"]
+    },
+    {
+      "id": "pd-i5",
+      "text": "By tonight, the authorities want a list of everyone who saw one patient's data through the assistant last month.",
+      "stresses": ["audit trail", "compliance"]
+    }
+  ],
+  "reference": {
+    "mustCover": [
+      "A path from file to searchable text, with text recognition for scans and a way to replace and delete",
+      "A search that finds passages, and a model that answers from those passages only",
+      "Permissions of the person who asks, applied before any text reaches the model",
+      "Sources shown with each answer, and a clear reply when nothing was found",
+      "Everything inside the hospital, with a sum that shows what the eight cards can handle"
+    ],
+    "strongSignals": [
+      "Combining a search by words with a search by meaning, because names, codes and doses need exact matches",
+      "Storing access rights with each passage in the index, and updating them when they change",
+      "A fixed set of questions with known answers that's run before each change",
+      "A record of who asked what and which documents were used"
+    ],
+    "commonMistakes": [
+      "Sending text to a service outside the hospital",
+      "Telling the model to keep a secret instead of never showing it the text",
+      "Training a model on the documents, so that nothing can be deleted or limited to some people",
+      "Presenting every answer as equally certain"
+    ]
+  }
+}

@@ -10,7 +10,7 @@ Pick a problem, start the clock and design it alone on a sectioned whiteboard. S
 
 Most practice tools put an AI beside you while you work. SPOF keeps it out of the room until you've finished.
 
-[![The lobby: a large clock at 45:00, the plan for a full round, and thirteen problems](docs/media/lobby.png)](docs/media/demo.mp4)
+[![The lobby: a large clock at 45:00, the plan for a full round, and the list of problems](docs/media/lobby.png)](docs/media/demo.mp4)
 
 [Watch the demo](docs/media/demo.mp4) (under a minute, no sound).
 

@@ -1,0 +1,182 @@
+{
+  "id": "job-scheduler",
+  "title": "Job scheduler",
+  "difficulty": "hard",
+  "prompt": "Design a service that runs jobs for other teams. They hand it a piece of work and say when it should run: now, at a certain time, or again and again, such as every Monday at nine. They can look up whether a job ran and how it went.",
+  "scale": [
+    "10,000 jobs start every second at peak",
+    "A job starts within 2 seconds of its time",
+    "Jobs take from 100 ms to 6 hours",
+    "The history is kept for a year"
+  ],
+  "usesDataFlow": false,
+  "twists": [
+    {
+      "id": "js-t1",
+      "text": "A job may now depend on others, and starts only when all of them have succeeded.",
+      "stresses": ["dependencies", "ordering"]
+    },
+    {
+      "id": "js-t2",
+      "text": "A job must never run twice, even if that means it sometimes doesn't run at all.",
+      "stresses": ["delivery guarantees", "trade-offs"]
+    },
+    {
+      "id": "js-t3",
+      "text": "The jobs are now programs uploaded by people you don't know.",
+      "stresses": ["sandboxing", "security"]
+    }
+  ],
+  "deepDives": [
+    {
+      "id": "js-d1",
+      "text": "How do you find the jobs that are due this second, among a billion that aren't?",
+      "stresses": ["indexing", "time buckets"],
+      "followUps": [
+        {
+          "id": "js-d1-f1",
+          "text": "Half of all jobs are set for midnight. What happens at midnight?",
+          "stresses": ["load spikes", "spreading"]
+        },
+        {
+          "id": "js-d1-f2",
+          "text": "Someone adds a job for three seconds from now. Does your design see it in time?",
+          "stresses": ["polling interval", "latency"]
+        }
+      ]
+    },
+    {
+      "id": "js-d2",
+      "text": "Two of your servers notice the same due job. How many times does it start?",
+      "stresses": ["coordination", "leases"],
+      "followUps": [
+        {
+          "id": "js-d2-f1",
+          "text": "A worker takes the job and then goes silent. When do you give the job to another?",
+          "stresses": ["heartbeats", "timeouts"]
+        },
+        {
+          "id": "js-d2-f2",
+          "text": "The silent worker was only slow, and finishes after its replacement did. What does the job's owner see?",
+          "stresses": ["idempotency", "fencing"]
+        }
+      ]
+    },
+    {
+      "id": "js-d3",
+      "text": "A job fails. What happens next?",
+      "stresses": ["retries", "error handling"],
+      "followUps": [
+        {
+          "id": "js-d3-f1",
+          "text": "It has now failed 40 times and keeps a worker busy for an hour each time. What do you do with it?",
+          "stresses": ["poison jobs", "limits"]
+        },
+        {
+          "id": "js-d3-f2",
+          "text": "How do you tell a broken job from a healthy job that calls a broken service?",
+          "stresses": ["failure types", "circuit breaking"]
+        }
+      ]
+    },
+    {
+      "id": "js-d4",
+      "text": "A job runs every night at 02:30 local time. What do you store, and when does the next run come into being?",
+      "stresses": ["recurrence", "data model"],
+      "followUps": [
+        {
+          "id": "js-d4-f1",
+          "text": "The clocks go forward, and that night has no 02:30. What runs?",
+          "stresses": ["time zones", "edge cases"]
+        },
+        {
+          "id": "js-d4-f2",
+          "text": "Last night's run is still going when tonight's is due. Do you start it?",
+          "stresses": ["overlap", "concurrency policy"]
+        }
+      ]
+    },
+    {
+      "id": "js-d5",
+      "text": "One team submits two million jobs at noon. What do the other teams notice?",
+      "stresses": ["fairness", "queueing"],
+      "followUps": [
+        {
+          "id": "js-d5-f1",
+          "text": "One of the other teams has something urgent. How does it get ahead without the rest waiting forever?",
+          "stresses": ["priorities", "starvation"]
+        },
+        {
+          "id": "js-d5-f2",
+          "text": "How do you decide when to add workers, and when to remove them?",
+          "stresses": ["autoscaling", "queue length"]
+        }
+      ]
+    },
+    {
+      "id": "js-d6",
+      "text": "Someone asks why their job didn't run last Tuesday. How do you find the answer?",
+      "stresses": ["audit trail", "observability"],
+      "followUps": [
+        {
+          "id": "js-d6-f1",
+          "text": "After a year, the history is a thousand times larger than the list of waiting jobs. Where does each one live?",
+          "stresses": ["storage tiers", "data model"]
+        },
+        {
+          "id": "js-d6-f2",
+          "text": "They cancelled a job one second before it was due. Did it run, and how can they be sure?",
+          "stresses": ["cancellation", "race conditions"]
+        }
+      ]
+    }
+  ],
+  "incidents": [
+    {
+      "id": "js-i1",
+      "text": "The service was down for three hours. It's back, and a hundred million jobs are overdue.",
+      "stresses": ["catching up", "backpressure"]
+    },
+    {
+      "id": "js-i2",
+      "text": "For the past two days, failed jobs were shown as succeeded.",
+      "stresses": ["data repair", "communication"]
+    },
+    {
+      "id": "js-i3",
+      "text": "The clock on one server is four minutes ahead, and it has been starting jobs early.",
+      "stresses": ["clock skew", "monitoring"]
+    },
+    {
+      "id": "js-i4",
+      "text": "A customer's nightly job has sent 30,000 people the same invoice twice.",
+      "stresses": ["duplicates", "communication"]
+    },
+    {
+      "id": "js-i5",
+      "text": "All workers are busy, and nearly all of them are waiting for one slow service outside your company.",
+      "stresses": ["resource exhaustion", "timeouts"]
+    }
+  ],
+  "reference": {
+    "mustCover": [
+      "Submitting, cancelling and looking up a job, and the states it moves through",
+      "A store that finds jobs by due time without reading all of them",
+      "A queue or another hand-over between noticing that a job is due and running it",
+      "What happens when a worker dies halfway, and whether a job can run twice",
+      "How a repeating job gets its next run"
+    ],
+    "strongSignals": [
+      "Keeping a job's definition apart from the record of each run",
+      "Leases with heartbeats, and a way to ignore a worker whose lease has ended",
+      "Splitting the list of due jobs, so that a busy second isn't one hot spot",
+      "Giving each run an id that owners can use to make their work safe to repeat"
+    ],
+    "commonMistakes": [
+      "Keeping the timers only in one server's memory",
+      "Promising \"exactly once\" without saying how",
+      "Reading the whole job table every second",
+      "Holding a database lock for as long as a six-hour job runs"
+    ]
+  }
+}

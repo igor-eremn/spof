@@ -1,0 +1,182 @@
+{
+  "id": "local-business-search",
+  "title": "Local business search",
+  "difficulty": "medium",
+  "prompt": "Design a service that helps people find places around them, such as a bakery that's open now or a dentist with good reviews. People search by words, kind of place and distance, open a place's page, and can leave a review.",
+  "scale": [
+    "200 million places all over the world",
+    "100,000 searches a second at peak",
+    "About 200,000 places change their details each day",
+    "Results within 300 ms"
+  ],
+  "usesDataFlow": false,
+  "twists": [
+    {
+      "id": "lb-t1",
+      "text": "The places now move: they're food trucks that report their position every ten seconds.",
+      "stresses": ["write load", "index updates"]
+    },
+    {
+      "id": "lb-t2",
+      "text": "People now search along a route, for anything within a five-minute detour on the way to another city.",
+      "stresses": ["route search", "geometry"]
+    },
+    {
+      "id": "lb-t3",
+      "text": "It must work without a connection, in a city that the person chose beforehand.",
+      "stresses": ["offline", "data size"]
+    }
+  ],
+  "deepDives": [
+    {
+      "id": "lb-d1",
+      "text": "How do you find the places within two kilometres without looking at all 200 million?",
+      "stresses": ["location index", "partitioning"],
+      "followUps": [
+        {
+          "id": "lb-d1-f1",
+          "text": "Someone stands right on the edge of one of your areas. What do they miss?",
+          "stresses": ["cell borders", "neighbours"]
+        },
+        {
+          "id": "lb-d1-f2",
+          "text": "Two kilometres hold 8,000 places in a city and none in the desert. How does your design cope with both?",
+          "stresses": ["density", "adaptive cells"]
+        }
+      ]
+    },
+    {
+      "id": "lb-d2",
+      "text": "Someone searches for \"cheap pizza open now\". Which part of that do you look at first, and why?",
+      "stresses": ["query planning", "filtering"],
+      "followUps": [
+        {
+          "id": "lb-d2-f1",
+          "text": "\"Open now\" is different every minute. Do you store it?",
+          "stresses": ["derived data", "time zones"]
+        },
+        {
+          "id": "lb-d2-f2",
+          "text": "There are 900 matches. How do you choose the first ten?",
+          "stresses": ["ranking", "relevance"]
+        }
+      ]
+    },
+    {
+      "id": "lb-d3",
+      "text": "A review comes in. How does the place's average change, and when do others see it?",
+      "stresses": ["aggregation", "freshness"],
+      "followUps": [
+        {
+          "id": "lb-d3-f1",
+          "text": "One place gets 200 reviews in the same second. Is the average still right?",
+          "stresses": ["contention", "atomic updates"]
+        },
+        {
+          "id": "lb-d3-f2",
+          "text": "How do you make sure that each person reviews a place only once?",
+          "stresses": ["uniqueness", "constraints"]
+        }
+      ]
+    },
+    {
+      "id": "lb-d4",
+      "text": "An owner changes the opening hours. How does that reach the search results?",
+      "stresses": ["index updates", "change propagation"],
+      "followUps": [
+        {
+          "id": "lb-d4-f1",
+          "text": "The place's page shows the new hours, and the search still uses the old ones. How long is that all right?",
+          "stresses": ["eventual consistency", "requirements"]
+        },
+        {
+          "id": "lb-d4-f2",
+          "text": "You have to rebuild the whole search index. What do people search in the meantime?",
+          "stresses": ["rebuilding", "zero downtime"]
+        }
+      ]
+    },
+    {
+      "id": "lb-d5",
+      "text": "At lunchtime, most searches come from a few big cities. How do you spread that load?",
+      "stresses": ["hot regions", "replication"],
+      "followUps": [
+        {
+          "id": "lb-d5-f1",
+          "text": "Everyone stands in a slightly different spot. Can you still reuse results?",
+          "stresses": ["caching", "rounding"]
+        },
+        {
+          "id": "lb-d5-f2",
+          "text": "You split the data by region. What happens to a search on the border between two of them?",
+          "stresses": ["sharding", "combining results"]
+        }
+      ]
+    },
+    {
+      "id": "lb-d6",
+      "text": "The same café is in your data three times, under slightly different names. How do you find and fix that?",
+      "stresses": ["duplicates", "data quality"],
+      "followUps": [
+        {
+          "id": "lb-d6-f1",
+          "text": "You merged two places that were really two places. How do you undo it?",
+          "stresses": ["reversibility", "history"]
+        },
+        {
+          "id": "lb-d6-f2",
+          "text": "Anyone can suggest a correction. Which ones do you accept without a person looking at them?",
+          "stresses": ["trust", "moderation"]
+        }
+      ]
+    }
+  ],
+  "incidents": [
+    {
+      "id": "lb-i1",
+      "text": "A restaurant was in the news and has received 40,000 one-star reviews since this morning.",
+      "stresses": ["abuse", "moderation"]
+    },
+    {
+      "id": "lb-i2",
+      "text": "All places in one country are now shown in the middle of the sea.",
+      "stresses": ["bad import", "rollback"]
+    },
+    {
+      "id": "lb-i3",
+      "text": "The search is down. The database with all the places is fine.",
+      "stresses": ["fallback", "degradation"]
+    },
+    {
+      "id": "lb-i4",
+      "text": "An owner can prove that a stranger has taken over their page and changed the phone number.",
+      "stresses": ["account takeover", "verification"]
+    },
+    {
+      "id": "lb-i5",
+      "text": "Since the last release, everyone who searches \"near me\" gets places in the same city.",
+      "stresses": ["diagnosis", "rollback"]
+    }
+  ],
+  "reference": {
+    "mustCover": [
+      "An index that finds places by location, such as geohash, a quadtree or a database's own spatial index, and why that one",
+      "Location combined with words, kind of place and opening hours",
+      "Endpoints for searching, opening a place and writing a review",
+      "Ratings that are up to date without adding up all reviews for each view",
+      "A way to handle many reads that takes advantage of the few writes"
+    ],
+    "strongSignals": [
+      "Working out that the data is small, so that copies come before splitting it up",
+      "Handling the borders of areas, and areas that are crowded or empty",
+      "A search index that's fed from the main store, with a stated delay",
+      "A ranking that looks at the number of reviews and not only at the average"
+    ],
+    "commonMistakes": [
+      "Working out the distance to every place for each search",
+      "Expecting two separate indexes, on latitude and on longitude, to be enough",
+      "Building for positions that change all the time, although places stand still",
+      "Storing \"open now\" as a field"
+    ]
+  }
+}
