@@ -536,3 +536,40 @@ test("a laptop window keeps the next step in view and the board readable", async
   await expect(page.getByRole("button", { name: "Lock the design" })).toBeInViewport({ ratio: 1 });
   expect(parseInt(await page.locator(".board .reset-zoom-button").innerText())).toBeGreaterThanOrEqual(60);
 });
+
+const picked = (page: Page, names: string[]) =>
+  Promise.all(names.map((name) => expect(page.getByRole("radio", { name, exact: true })).toBeChecked()));
+
+test("a link fills in the lobby without starting the clock", async ({ page }) => {
+  await page.goto("#/new/rate-limiter?mode=blank&version=twisted&board=names");
+  await picked(page, ["Rate limiter medium", "Twisted", "Blank page", "Names only"]);
+  await expect(page.getByRole("button", { name: "Start the clock" })).toBeVisible();
+
+  // With the app already open, only the hash changes. What the new link leaves out goes back to the default.
+  await page.evaluate(() => (location.hash = "#/new/url-shortener?board=blank"));
+  await picked(page, ["URL shortener easy", "Classic", "Full round", "Blank"]);
+  expect(await stored(page)).toBeUndefined();
+
+  await page.getByRole("button", { name: "Start the clock" }).click();
+  await expect(page).toHaveURL(/#\/session\//);
+  expect(await stored(page)).toMatchObject({ problemId: "url-shortener", mode: "full", level: "blank", twistId: null });
+});
+
+test("a link's unknown values are ignored one by one", async ({ page }) => {
+  await page.goto("#/new/no-such-problem?mode=toString&version=%E0%A4%A&board=names&extra=1");
+  await picked(page, ["URL shortener easy", "Classic", "Full round", "Names only"]);
+  await page.goto("#/new/");
+  await picked(page, ["URL shortener easy", "Classic", "Full round", "Labelled"]);
+});
+
+test("a link leaves an unfinished session alone", async ({ page }) => {
+  await start(page, "Full round");
+  await saved(page);
+  const before = await stored(page);
+  await page.goto("#/new/rate-limiter?mode=blank");
+  await expect(page.getByRole("heading", { name: "URL shortener is still running" })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Start the clock" })).toHaveCount(0);
+  await page.getByRole("button", { name: "Resume" }).click();
+  await boardReady(page);
+  expect((await stored(page)).id).toBe(before.id);
+});

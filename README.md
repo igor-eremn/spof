@@ -32,6 +32,22 @@ Then open <http://localhost:5173/spof/>. `npm test` checks the rules and the pro
 
 Want to add a problem? See [CONTRIBUTING.md](CONTRIBUTING.md).
 
+### Link to a problem
+
+A link can fill in the lobby for you. It never starts the clock.
+
+```
+http://localhost:5173/spof/#/new/url-shortener?mode=blank&version=classic&board=labelled
+```
+
+The name after `new/` is the problem's file name in `src/problems/`, without `.json`. Anything left out or misspelled falls back to the default.
+
+| Option | Values | Default |
+|---|---|---|
+| `mode` | `blank`, `standard`, `full`, `redraw` | `full` |
+| `version` | `classic`, `twisted`, `surprise` | `classic` |
+| `board` | `labelled`, `names`, `blank` | `labelled` |
+
 ## Features
 
 - **Classic or twisted problems.** Take the standard URL shortener, or one where every link dies after 24 hours and its code gets reused.

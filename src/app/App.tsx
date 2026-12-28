@@ -12,7 +12,8 @@ const onHashChange = (notify: () => void) => {
 export function App() {
   const hash = useSyncExternalStore(onHashChange, () => location.hash);
   const id = /^#\/session\/(.+)$/.exec(hash)?.[1];
-  if (!id) return <Lobby />;
+  // The key makes a new link fill in the lobby again.
+  if (!id) return <Lobby key={hash} hash={hash} />;
   return (
     <Suspense fallback={<p className="notice">Opening the room…</p>}>
       <SessionScreen key={id} id={id} />

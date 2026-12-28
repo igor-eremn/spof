@@ -34,11 +34,28 @@ const goTo = (id: string) => {
   location.hash = `#/session/${id}`;
 };
 
-export function Lobby() {
-  const [problemId, setProblemId] = useState(problems[0]!.id);
-  const [mode, setMode] = useState<Mode>("full");
-  const [variant, setVariant] = useState<Variant>("classic");
-  const [level, setLevel] = useState<Level>("labelled");
+/** The choices in a link such as #/new/url-shortener?mode=blank&version=classic&board=names. Unknown ones become the defaults. */
+function choicesIn(hash: string) {
+  const [, id = "", query] = /^#\/new\/([^?]*)(.*)$/.exec(hash) ?? [];
+  const params = new URLSearchParams(query);
+  const pick = <T extends string>(name: string, options: Record<T, unknown>, usual: T) => {
+    const value = params.get(name) ?? "";
+    return Object.hasOwn(options, value) ? (value as T) : usual;
+  };
+  return {
+    problemId: (findProblem(id) ?? problems[0]!).id,
+    mode: pick<Mode>("mode", MODE_NAMES, "full"),
+    variant: pick<Variant>("version", VARIANTS, "classic"),
+    level: pick<Level>("board", LEVEL_NAMES, "labelled"),
+  };
+}
+
+export function Lobby({ hash }: { hash: string }) {
+  const [linked] = useState(() => choicesIn(hash));
+  const [problemId, setProblemId] = useState(linked.problemId);
+  const [mode, setMode] = useState(linked.mode);
+  const [variant, setVariant] = useState(linked.variant);
+  const [level, setLevel] = useState(linked.level);
   const [sound, setSoundState] = useState(soundOn);
   const [unfinished, setUnfinished] = useState<Session | null | undefined>();
   const [finished, setFinished] = useState<Session[]>([]);
