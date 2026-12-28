@@ -15,7 +15,8 @@ export type Zone = {
 
 const HEIGHT = 1200;
 const LEFT_WIDTH = 460;
-const DESIGN_WIDTH = 1300;
+/** Small enough that labels stay readable when the whole zone fits beside the text on a laptop. */
+const DESIGN = { width: 1200, height: 900 };
 const GAP = 40;
 const PADDING = 12;
 const EXTRA_HEIGHT = 380;
@@ -26,12 +27,12 @@ const MONOSPACE = 8; // Excalidraw's "Comic Shanns"
 const CHARACTER_WIDTH = FONT_SIZE * 0.6; // a little wider than the font, so lines never overflow
 const HINT_COLOUR = "#868e96"; // readable on the dark board and on white paper
 /** Space for the walkthrough along the bottom of the design zone. */
-const STRIP_HEIGHT = 200;
+const STRIP_HEIGHT = 150;
 
 const LEFT: FormatSection[] = ["requirements", "entities", "api", "dataFlow"];
 
 function zoneBounds(id: DrawnSection, usesDataFlow: boolean, extrasBefore: number) {
-  if (id === "design") return { x: LEFT_WIDTH + GAP, y: 0, width: DESIGN_WIDTH, height: HEIGHT };
+  if (id === "design") return { x: LEFT_WIDTH + GAP, y: 0, ...DESIGN };
   const row = LEFT.indexOf(id as FormatSection);
   if (row < 0) {
     // Sections outside the format go in rows below the board.
